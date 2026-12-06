@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
-
 import 'dart:async';
 
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 import 'package:flutter_secure_storage_x_windows/flutter_secure_storage_x_windows.dart';
+import 'package:material_ui/material_ui.dart';
 
 // testing application.
 void main() {
