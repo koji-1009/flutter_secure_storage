@@ -1,7 +1,5 @@
 // ignore_for_file: constant_identifier_names
 
-part of '../flutter_secure_storage_x.dart';
-
 /// KeyChain accessibility attributes as defined here:
 /// https://developer.apple.com/documentation/security/ksecattraccessible?language=objc
 enum KeychainAccessibility {
@@ -25,12 +23,13 @@ enum KeychainAccessibility {
   first_unlock_this_device,
 }
 
-abstract class AppleOptions extends Options {
+/// Options shared by the iOS and macOS platforms.
+abstract class AppleOptions {
   const AppleOptions({
-    this._groupId,
-    this._accountName = AppleOptions.defaultAccountName,
-    this._accessibility = KeychainAccessibility.unlocked,
-    this._synchronizable = false,
+    this.groupId,
+    this.accountName = AppleOptions.defaultAccountName,
+    this.accessibility = KeychainAccessibility.unlocked,
+    this.synchronizable = false,
   });
 
   static const defaultAccountName = 'flutter_secure_storage_service';
@@ -38,28 +37,20 @@ abstract class AppleOptions extends Options {
   /// A key with a value that’s a string indicating the access group the item is in.
   ///
   /// (kSecAttrAccessGroup)
-  final String? _groupId;
+  final String? groupId;
 
   /// A key whose value is a string indicating the item's service.
   ///
   /// (kSecAttrService)
-  final String? _accountName;
+  final String? accountName;
 
   /// A key with a value that indicates when the keychain item is accessible.
   /// https://developer.apple.com/documentation/security/ksecattraccessible?language=swift
   /// (kSecAttrAccessible)
-  final KeychainAccessibility? _accessibility;
+  final KeychainAccessibility? accessibility;
 
   /// A key with a value that’s a string indicating whether the item synchronizes through iCloud.
   ///
   /// (kSecAttrSynchronizable)
-  final bool _synchronizable;
-
-  @override
-  Map<String, String> toMap() => <String, String>{
-    if (_accessibility != null) 'accessibility': _accessibility.name,
-    if (_accountName != null) 'accountName': _accountName,
-    if (_groupId != null) 'groupId': _groupId,
-    'synchronizable': '$_synchronizable',
-  };
+  final bool synchronizable;
 }

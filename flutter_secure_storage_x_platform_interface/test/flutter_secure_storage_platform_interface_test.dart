@@ -1,18 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'flutter_secure_storage_platform_interface_mock.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   group('flutter_secure_storage_platform', () {
-    test('$MethodChannelFlutterSecureStorage() is the default instance', () {
-      expect(
-        FlutterSecureStoragePlatform.instance,
-        isInstanceOf<MethodChannelFlutterSecureStorage>(),
-      );
+    // Must run first: the instance cannot be unset.
+    test('Throws when no implementation is registered', () {
+      expect(() => FlutterSecureStoragePlatform.instance, throwsStateError);
     });
 
     test('Cannot be implemented with `implements`', () {
@@ -25,125 +20,79 @@ void main() {
     test('Can be mocked with `implements`', () {
       final mock = MockFlutterSecureStoragePlatform();
       FlutterSecureStoragePlatform.instance = mock;
+      expect(FlutterSecureStoragePlatform.instance, same(mock));
     });
 
     test('Can be extended', () {
-      FlutterSecureStoragePlatform.instance =
-          ExtendsFlutterSecureStoragePlatform();
+      final extended = ExtendsFlutterSecureStoragePlatform();
+      FlutterSecureStoragePlatform.instance = extended;
+      expect(FlutterSecureStoragePlatform.instance, same(extended));
+    });
+
+    test('isCupertinoProtectedDataAvailable is null by default', () async {
+      expect(
+        await ExtendsFlutterSecureStoragePlatform()
+            .isCupertinoProtectedDataAvailable(),
+        isNull,
+      );
     });
   });
 
-  group('MethodChannelFutterSecureStorage', () {
-    const channel = MethodChannel(
-      'plugins.koji-1009.com/flutter_secure_storage',
-    );
+  group('options', () {
+    test('StorageOptions uses the default options of every platform', () {
+      const options = StorageOptions();
 
-    final log = <MethodCall>[];
-
-    Future<bool?>? handler(MethodCall methodCall) async {
-      log.add(methodCall);
-
-      if (methodCall.method == 'containsKey') {
-        return true;
-      } else if (methodCall.method == 'isProtectedDataAvailable') {
-        return true;
-      }
-
-      return null;
-    }
-
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, handler);
-
-    final storage = MethodChannelFlutterSecureStorage();
-    const options = <String, String>{};
-    const key = 'test_key';
-
-    tearDown(() {
-      log.clear();
+      expect(options.android.resetOnError, isFalse);
+      expect(options.iOS.groupId, isNull);
+      expect(options.iOS.accountName, AppleOptions.defaultAccountName);
+      expect(options.iOS.accessibility, KeychainAccessibility.unlocked);
+      expect(options.iOS.synchronizable, isFalse);
+      expect(options.macOS.groupId, isNull);
+      expect(options.macOS.accountName, AppleOptions.defaultAccountName);
+      expect(options.macOS.accessibility, KeychainAccessibility.unlocked);
+      expect(options.macOS.synchronizable, isFalse);
+      expect(options.macOS.useDataProtectionKeyChain, isTrue);
+      expect(options.web.dbName, 'FlutterEncryptedStorage');
+      expect(options.web.publicKey, 'FlutterSecureStorage');
+      expect(options.web.wrapKey, isEmpty);
+      expect(options.web.wrapKeyIv, isEmpty);
+      expect(options.windows.useBackwardCompatibility, isFalse);
     });
 
-    test('read', () async {
-      await storage.read(key: key, options: options);
+    test('copyWith replaces only the given values', () {
+      const iOS = IOSOptions(
+        groupId: 'group',
+        accountName: 'account',
+        accessibility: KeychainAccessibility.passcode,
+        synchronizable: true,
+      );
+      final copiedIOS = iOS.copyWith(accountName: 'other');
+      expect(copiedIOS.groupId, 'group');
+      expect(copiedIOS.accountName, 'other');
+      expect(copiedIOS.accessibility, KeychainAccessibility.passcode);
+      expect(copiedIOS.synchronizable, isTrue);
 
-      expect(log, <Matcher>[
-        isMethodCall(
-          'read',
-          arguments: <String, Object>{'key': key, 'options': options},
-        ),
-      ]);
-    });
+      const macOS = MacOsOptions(
+        groupId: 'group',
+        accessibility: KeychainAccessibility.first_unlock,
+        useDataProtectionKeyChain: false,
+      );
+      final copiedMacOS = macOS.copyWith(synchronizable: true);
+      expect(copiedMacOS.groupId, 'group');
+      expect(copiedMacOS.accessibility, KeychainAccessibility.first_unlock);
+      expect(copiedMacOS.synchronizable, isTrue);
+      expect(copiedMacOS.useDataProtectionKeyChain, isFalse);
 
-    test('write', () async {
-      await storage.write(key: key, value: 'test', options: options);
-      expect(log, <Matcher>[
-        isMethodCall(
-          'write',
-          arguments: <String, Object>{
-            'key': key,
-            'value': 'test',
-            'options': options,
-          },
-        ),
-      ]);
-    });
-
-    test('containsKey', () async {
-      await storage.write(key: key, value: 'test', options: options);
-
-      final result = await storage.containsKey(key: key, options: options);
-
-      expect(result, true);
-    });
-
-    test('delete', () async {
-      await storage.write(key: key, value: 'test', options: options);
-      await storage.delete(key: key, options: options);
-      expect(log, <Matcher>[
-        isMethodCall(
-          'write',
-          arguments: <String, Object>{
-            'key': key,
-            'value': 'test',
-            'options': options,
-          },
-        ),
-        isMethodCall(
-          'delete',
-          arguments: <String, Object>{'key': key, 'options': options},
-        ),
-      ]);
-    });
-
-    test('deleteAll', () async {
-      await storage.deleteAll(options: options);
-      expect(log, <Matcher>[
-        isMethodCall(
-          'deleteAll',
-          arguments: <String, Object>{'options': options},
-        ),
-      ]);
-    });
-
-    test('readAll', () async {
-      await storage.write(key: key, value: 'test', options: options);
-
-      await storage.readAll(options: options);
-
-      expect(log, <Matcher>[
-        isMethodCall(
-          'write',
-          arguments: <String, Object>{
-            'key': key,
-            'value': 'test',
-            'options': options,
-          },
-        ),
-        isMethodCall(
-          'readAll',
-          arguments: <String, Object>{'options': options},
-        ),
-      ]);
+      expect(
+        const AndroidOptions(resetOnError: true).copyWith().resetOnError,
+        isTrue,
+      );
+      expect(
+        const WindowsOptions()
+            .copyWith(useBackwardCompatibility: true)
+            .useBackwardCompatibility,
+        isTrue,
+      );
     });
   });
 }

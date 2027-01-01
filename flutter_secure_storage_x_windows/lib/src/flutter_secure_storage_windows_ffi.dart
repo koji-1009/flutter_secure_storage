@@ -7,22 +7,17 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
+import 'package:flutter_secure_storage_x_windows/src/legacy_flutter_secure_storage_windows.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:win32/win32.dart';
-
-@visibleForTesting
-extension OptionsExtension on Map<String, String> {
-  bool get useBackwardCompatibility =>
-      this['useBackwardCompatibility'] != 'false';
-}
 
 class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   final FlutterSecureStoragePlatform _backwardCompatible;
   final MapStorage _storage;
 
   FlutterSecureStorageWindows()
-    : this._(MethodChannelFlutterSecureStorage(), DpapiJsonFileMapStorage());
+    : this._(LegacyFlutterSecureStorageWindows(), DpapiJsonFileMapStorage());
 
   FlutterSecureStorageWindows._(this._backwardCompatible, this._storage);
 
@@ -34,14 +29,14 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   @override
   Future<bool> containsKey({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final map = await _storage.load(options);
     if (map.containsKey(key)) {
       return true;
     }
 
-    if (options.useBackwardCompatibility) {
+    if (options.windows.useBackwardCompatibility) {
       return _backwardCompatible.containsKey(key: key, options: options);
     }
 
@@ -51,7 +46,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   @override
   Future<void> delete({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final map = await _storage.load(options);
     final initialSize = map.length;
@@ -60,16 +55,16 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
       await _storage.save(map, options);
     }
 
-    if (options.useBackwardCompatibility) {
+    if (options.windows.useBackwardCompatibility) {
       await _backwardCompatible.delete(key: key, options: options);
     }
   }
 
   @override
-  Future<void> deleteAll({required Map<String, String> options}) async {
+  Future<void> deleteAll({required StorageOptions options}) async {
     await _storage.clear(options);
 
-    if (options.useBackwardCompatibility) {
+    if (options.windows.useBackwardCompatibility) {
       await _backwardCompatible.deleteAll(options: options);
     }
   }
@@ -77,12 +72,12 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   @override
   Future<String?> read({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final map = await _storage.load(options);
 
     var result = map[key];
-    if (options.useBackwardCompatibility) {
+    if (options.windows.useBackwardCompatibility) {
       if (result == null) {
         final compatible = await _backwardCompatible.read(
           key: key,
@@ -103,11 +98,9 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   }
 
   @override
-  Future<Map<String, String>> readAll({
-    required Map<String, String> options,
-  }) async {
+  Future<Map<String, String>> readAll({required StorageOptions options}) async {
     final map = await _storage.load(options);
-    if (!options.useBackwardCompatibility) {
+    if (!options.windows.useBackwardCompatibility) {
       // Just return a map.
       return map;
     }
@@ -135,13 +128,13 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   Future<void> write({
     required String key,
     required String value,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final map = await _storage.load(options);
     map[key] = value;
     await _storage.save(map, options);
 
-    if (options.useBackwardCompatibility) {
+    if (options.windows.useBackwardCompatibility) {
       // Clear old entry.
       await _backwardCompatible.delete(key: key, options: options);
     }
@@ -156,9 +149,9 @@ FlutterSecureStorageWindows createFlutterSecureStorageWindows(
 
 @visibleForTesting
 abstract class MapStorage {
-  FutureOr<Map<String, String>> load(Map<String, String> options);
-  FutureOr<void> save(Map<String, String> data, Map<String, String> options);
-  FutureOr<void> clear(Map<String, String> options);
+  FutureOr<Map<String, String>> load(StorageOptions options);
+  FutureOr<void> save(Map<String, String> data, StorageOptions options);
+  FutureOr<void> clear(StorageOptions options);
 }
 
 @visibleForTesting
@@ -177,7 +170,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<Map<String, String>> load(Map<String, String> options) async {
+  FutureOr<Map<String, String>> load(StorageOptions options) async {
     final file = File(await _getJsonFilePath());
     if (!(await file.exists())) {
       return {};
@@ -293,10 +286,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<void> save(
-    Map<String, String> data,
-    Map<String, String> options,
-  ) async {
+  FutureOr<void> save(Map<String, String> data, StorageOptions options) async {
     final file = File(await _getJsonFilePath());
     final json = jsonEncode(data);
     final plainText = utf8.encode(json);
@@ -371,7 +361,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<void> clear(Map<String, String> options) async {
+  FutureOr<void> clear(StorageOptions options) async {
     final file = File(await _getJsonFilePath());
     if (await file.exists()) {
       try {

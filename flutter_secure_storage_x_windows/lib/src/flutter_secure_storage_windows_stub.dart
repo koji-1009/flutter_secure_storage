@@ -15,33 +15,30 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
   @override
   Future<bool> containsKey({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) => Future.value(false);
 
   @override
-  Future<void> delete({
-    required String key,
-    required Map<String, String> options,
-  }) => Future.value();
+  Future<void> delete({required String key, required StorageOptions options}) =>
+      Future.value();
 
   @override
-  Future<void> deleteAll({required Map<String, String> options}) =>
-      Future.value();
+  Future<void> deleteAll({required StorageOptions options}) => Future.value();
 
   @override
   Future<String?> read({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) => Future.value();
 
   @override
-  Future<Map<String, String>> readAll({required Map<String, String> options}) =>
+  Future<Map<String, String>> readAll({required StorageOptions options}) =>
       Future.value({});
 
   @override
   Future<void> write({
     required String key,
     required String value,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) => Future.value();
 }

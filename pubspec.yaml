@@ -27,10 +27,32 @@ melos:
       dependencies:
         material_ui: ^1.11.0
         ffi: ^2.0.0
+        meta: ^1.16.0
         path: ^1.8.0
         path_provider: ^2.0.0
         web: ^1.0.0
         win32: ^6.0.1
       dev_dependencies:
         flutter_lints: ^6.0.0
+        pigeon: ^32.0.0
         test: ^1.31.0
+  scripts:
+    pigeon:
+      description: Regenerate the pigeon bindings of all implementation packages.
+      steps:
+        - pigeon:android
+        - pigeon:ios
+        - pigeon:messages
+        - dart format .
+    pigeon:android:
+      exec: dart run pigeon --input pigeons/android.dart
+      packageFilters:
+        fileExists: pigeons/android.dart
+    pigeon:ios:
+      exec: dart run pigeon --input pigeons/ios.dart
+      packageFilters:
+        fileExists: pigeons/ios.dart
+    pigeon:messages:
+      exec: dart run pigeon --input pigeons/messages.dart
+      packageFilters:
+        fileExists: pigeons/messages.dart

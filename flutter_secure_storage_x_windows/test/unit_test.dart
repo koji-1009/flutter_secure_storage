@@ -9,6 +9,8 @@ import 'package:flutter_secure_storage_x_windows/src/flutter_secure_storage_wind
 import 'package:flutter_secure_storage_x_windows/src/flutter_secure_storage_windows_ffi.dart';
 import 'package:flutter_secure_storage_x_windows/src/flutter_secure_storage_windows_stub.dart'
     as stub;
+import 'package:flutter_secure_storage_x_windows/src/legacy_flutter_secure_storage_windows.dart';
+import 'package:flutter_secure_storage_x_windows/src/messages.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -46,20 +48,17 @@ void main() {
 
   group('Basic test cases', () {
     FlutterSecureStoragePlatform createTarget() {
-      TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.koji-1009.com/flutter_secure_storage'),
-            (methodCall) async {
-              assert(false, 'MethodChanel is called.');
-              return null;
-            },
-          );
-      return ffi.FlutterSecureStorageWindows();
+      return ffi.createFlutterSecureStorageWindows(
+        LegacyFlutterSecureStorageWindows(
+          api: FakeLegacySecureStorageApi(
+            (call) async => fail('Legacy storage is called: ${call.method}'),
+          ),
+        ),
+        ffi.DpapiJsonFileMapStorage(),
+      );
     }
 
-    Map<String, String> createOptions() => {
-      'useBackwardCompatibility': 'false',
-    };
+    StorageOptions createOptions() => const StorageOptions();
 
     test(
       'readAll - empty',
@@ -280,18 +279,17 @@ void main() {
     FlutterSecureStoragePlatform createTarget(
       Future<Object?> Function(MethodCall) handler,
     ) {
-      TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.koji-1009.com/flutter_secure_storage'),
-            handler,
-          );
       return ffi.createFlutterSecureStorageWindows(
-        MethodChannelFlutterSecureStorage(),
+        LegacyFlutterSecureStorageWindows(
+          api: FakeLegacySecureStorageApi(handler),
+        ),
         ffi.DpapiJsonFileMapStorage(),
       );
     }
 
-    Map<String, String> createOptions() => {'useBackwardCompatibility': 'true'};
+    StorageOptions createOptions() => const StorageOptions(
+      windows: WindowsOptions(useBackwardCompatibility: true),
+    );
 
     test(
       'readAll - empty, empty',
@@ -966,31 +964,33 @@ void main() {
 
   group('Special charactors handling', () {
     FlutterSecureStoragePlatform createTarget() {
-      TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('plugins.koji-1009.com/flutter_secure_storage'),
-            (methodCall) async {
-              switch (methodCall.method) {
-                case 'read':
-                  return null;
-                case 'readAll':
-                  return <String, String>{};
-                case 'containsKey':
-                  return false;
-                case 'write':
-                  fail('write on MethodChanel causes error for special chars.');
-                case 'delete':
-                case 'deleteAll':
-                  return null;
-                default:
-                  fail('Unexpected method call: $methodCall');
-              }
-            },
-          );
-      return ffi.FlutterSecureStorageWindows();
+      return ffi.createFlutterSecureStorageWindows(
+        LegacyFlutterSecureStorageWindows(
+          api: FakeLegacySecureStorageApi((call) async {
+            switch (call.method) {
+              case 'read':
+                return null;
+              case 'readAll':
+                return <String, String>{};
+              case 'containsKey':
+                return false;
+              case 'write':
+                fail('write on legacy storage causes error for special chars.');
+              case 'delete':
+              case 'deleteAll':
+                return null;
+              default:
+                fail('Unexpected method call: $call');
+            }
+          }),
+        ),
+        ffi.DpapiJsonFileMapStorage(),
+      );
     }
 
-    Map<String, String> createOptions() => {'useBackwardCompatibility': 'true'};
+    StorageOptions createOptions() => const StorageOptions(
+      windows: WindowsOptions(useBackwardCompatibility: true),
+    );
 
     Future<void> testSpecialCharactor(String key, {String? value}) async {
       // Exercises the real DPAPI storage path; Windows only (see canTest).
@@ -1076,6 +1076,38 @@ void main() {
       }),
     );
   });
+}
+
+/// Passes the calls to the legacy storage to [handler].
+class FakeLegacySecureStorageApi extends LegacySecureStorageApi {
+  FakeLegacySecureStorageApi(this.handler);
+
+  final Future<Object?> Function(MethodCall call) handler;
+
+  Future<Object?> _call(String method, [Map<String, dynamic>? arguments]) =>
+      handler(MethodCall(method, arguments));
+
+  @override
+  Future<void> write(String key, String value) =>
+      _call('write', {'key': key, 'value': value});
+
+  @override
+  Future<String?> read(String key) async =>
+      await _call('read', {'key': key}) as String?;
+
+  @override
+  Future<bool> containsKey(String key) async =>
+      (await _call('containsKey', {'key': key}))! as bool;
+
+  @override
+  Future<void> delete(String key) => _call('delete', {'key': key});
+
+  @override
+  Future<Map<String, String>> readAll() async =>
+      ((await _call('readAll'))! as Map).cast<String, String>();
+
+  @override
+  Future<void> deleteAll() => _call('deleteAll');
 }
 
 bool canTest() {

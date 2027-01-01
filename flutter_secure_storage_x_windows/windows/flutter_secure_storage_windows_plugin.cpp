@@ -13,12 +13,13 @@
 // For getPlatformVersion; remove unless needed for your plugin implementation.
 #include <VersionHelpers.h>
 
-#include <flutter/method_channel.h>
 #include <flutter/plugin_registrar_windows.h>
-#include <flutter/standard_method_codec.h>
+
+#include "messages.g.h"
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <iostream>
 #include <fstream>
@@ -31,7 +32,11 @@
 namespace
 {
 
-  class FlutterSecureStorageWindowsPlugin : public flutter::Plugin
+  using flutter_secure_storage_x_windows::ErrorOr;
+  using flutter_secure_storage_x_windows::FlutterError;
+  using flutter_secure_storage_x_windows::LegacySecureStorageApi;
+
+  class FlutterSecureStorageWindowsPlugin : public flutter::Plugin, public LegacySecureStorageApi
   {
   public:
     static void RegisterWithRegistrar(flutter::PluginRegistrarWindows *registrar);
@@ -40,19 +45,18 @@ namespace
 
     virtual ~FlutterSecureStorageWindowsPlugin();
 
+    // LegacySecureStorageApi:
+    std::optional<FlutterError> Write(const std::string &key, const std::string &value) override;
+    ErrorOr<std::optional<std::string>> Read(const std::string &key) override;
+    ErrorOr<bool> ContainsKey(const std::string &key) override;
+    std::optional<FlutterError> Delete(const std::string &key) override;
+    ErrorOr<flutter::EncodableMap> ReadAll() override;
+    std::optional<FlutterError> DeleteAll() override;
+
   private:
-    // Called when a method is called on this plugin's channel from Dart.
-    void HandleMethodCall(
-        const flutter::MethodCall<flutter::EncodableValue> &method_call,
-        std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
-
-    // Retrieves the value passed to the given param.
-    std::optional<std::string> GetStringArg(
-        const std::string &param,
-        const flutter::EncodableMap *args);
-
-    // Derive the key for a value given a method argument map.
-    std::optional<std::string> FlutterSecureStorageWindowsPlugin::GetValueKey(const flutter::EncodableMap *args);
+    // Runs the given body, and converts what it throws to a FlutterError.
+    template <typename Output, typename Body>
+    Output Run(const std::string &method, Body body);
 
     // Removes prefix of the given storage key.
     // 
@@ -75,18 +79,21 @@ namespace
 
     PBYTE GetEncryptionKey();
 
+    // The following methods take keys with ELEMENT_PREFERENCES_KEY_PREFIX.
+    // They throw the DWORD error code, or a std::string message.
+
     // Stores the given value under the given key.
-    void Write(const std::string &key, const std::string &val);
+    void WriteItem(const std::string &key, const std::string &val);
 
-    std::optional<std::string> Read(const std::string &key);
+    std::optional<std::string> ReadItem(const std::string &key);
 
-    flutter::EncodableMap ReadAll();
+    flutter::EncodableMap ReadAllItems();
 
-    void Delete(const std::string &key);
+    void DeleteItem(const std::string &key);
 
-    void DeleteAll();
+    void DeleteAllItems();
 
-    bool ContainsKey(const std::string &key);
+    bool ContainsItem(const std::string &key);
   };
 
   const std::string ELEMENT_PREFERENCES_KEY_PREFIX = SECURE_STORAGE_KEY_PREFIX;
@@ -106,18 +113,9 @@ namespace
   void FlutterSecureStorageWindowsPlugin::RegisterWithRegistrar(
       flutter::PluginRegistrarWindows *registrar)
   {
-    auto channel =
-        std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-            registrar->messenger(), "plugins.koji-1009.com/flutter_secure_storage",
-            &flutter::StandardMethodCodec::GetInstance());
-
     auto plugin = std::make_unique<FlutterSecureStorageWindowsPlugin>();
 
-    channel->SetMethodCallHandler(
-        [plugin_pointer = plugin.get()](const auto &call, auto result)
-        {
-          plugin_pointer->HandleMethodCall(call, std::move(result));
-        });
+    LegacySecureStorageApi::SetUp(registrar->messenger(), plugin.get());
 
     registrar->AddPlugin(std::move(plugin));
   }
@@ -126,27 +124,75 @@ namespace
 
   FlutterSecureStorageWindowsPlugin::~FlutterSecureStorageWindowsPlugin() {}
 
-  std::optional<std::string> FlutterSecureStorageWindowsPlugin::GetValueKey(const flutter::EncodableMap *args)
+  template <typename Output, typename Body>
+  Output FlutterSecureStorageWindowsPlugin::Run(const std::string &method, Body body)
   {
-    auto key = this->GetStringArg("key", args);
-    if (key.has_value())
-      return ELEMENT_PREFERENCES_KEY_PREFIX + key.value();
-    return std::nullopt;
+    std::wstring path;
+    if (GetApplicationSupportPath(path) != ERROR_SUCCESS) {
+        return FlutterError("Exception occurred", "GetApplicationSupportPath");
+    }
+    try
+    {
+      return body();
+    }
+    catch (DWORD e)
+    {
+      return FlutterError("Exception encountered: " + this->GetErrorString(e), method);
+    }
+    catch (const std::string &e)
+    {
+      return FlutterError("Exception occurred", method + ": " + e);
+    }
+  }
+
+  std::optional<FlutterError> FlutterSecureStorageWindowsPlugin::Write(const std::string &key, const std::string &value)
+  {
+    return Run<std::optional<FlutterError>>("write", [&]() -> std::optional<FlutterError> {
+      this->WriteItem(ELEMENT_PREFERENCES_KEY_PREFIX + key, value);
+      return std::nullopt;
+    });
+  }
+
+  ErrorOr<std::optional<std::string>> FlutterSecureStorageWindowsPlugin::Read(const std::string &key)
+  {
+    return Run<ErrorOr<std::optional<std::string>>>("read", [&]() {
+      return this->ReadItem(ELEMENT_PREFERENCES_KEY_PREFIX + key);
+    });
+  }
+
+  ErrorOr<bool> FlutterSecureStorageWindowsPlugin::ContainsKey(const std::string &key)
+  {
+    return Run<ErrorOr<bool>>("containsKey", [&]() {
+      return this->ContainsItem(ELEMENT_PREFERENCES_KEY_PREFIX + key);
+    });
+  }
+
+  std::optional<FlutterError> FlutterSecureStorageWindowsPlugin::Delete(const std::string &key)
+  {
+    return Run<std::optional<FlutterError>>("delete", [&]() -> std::optional<FlutterError> {
+      this->DeleteItem(ELEMENT_PREFERENCES_KEY_PREFIX + key);
+      return std::nullopt;
+    });
+  }
+
+  ErrorOr<flutter::EncodableMap> FlutterSecureStorageWindowsPlugin::ReadAll()
+  {
+    return Run<ErrorOr<flutter::EncodableMap>>("readAll", [&]() {
+      return this->ReadAllItems();
+    });
+  }
+
+  std::optional<FlutterError> FlutterSecureStorageWindowsPlugin::DeleteAll()
+  {
+    return Run<std::optional<FlutterError>>("deleteAll", [&]() -> std::optional<FlutterError> {
+      this->DeleteAllItems();
+      return std::nullopt;
+    });
   }
 
   std::string FlutterSecureStorageWindowsPlugin::RemoveKeyPrefix(const std::string& key)
   {
     return key.substr(ELEMENT_PREFERENCES_KEY_PREFIX_LENGTH);
-  }
-
-  std::optional<std::string> FlutterSecureStorageWindowsPlugin::GetStringArg(
-      const std::string &param,
-      const flutter::EncodableMap *args)
-  {
-    auto p = args->find(param);
-    if (p == args->end())
-      return std::nullopt;
-    return std::get<std::string>(p->second);
   }
 
   std::string FlutterSecureStorageWindowsPlugin::GetErrorString(const DWORD &error_code)
@@ -358,101 +404,7 @@ namespace
       return AesKey;
   }
 
-  void FlutterSecureStorageWindowsPlugin::HandleMethodCall(
-      const flutter::MethodCall<flutter::EncodableValue> &method_call,
-      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result)
-  {
-    auto method = method_call.method_name();
-    const auto *args = std::get_if<flutter::EncodableMap>(method_call.arguments());
-    std::wstring path;
-    if (GetApplicationSupportPath(path) != ERROR_SUCCESS) {
-        result->Error("Exception occurred", "GetApplicationSupportPath");
-        return;
-    }
-    try
-    {
-      if (method == "write")
-      {
-        auto key = this->GetValueKey(args);
-        auto val = this->GetStringArg("value", args);
-        if (key.has_value())
-        {
-          if (val.has_value())
-            this->Write(key.value(), val.value());
-          else
-            this->Delete(key.value());
-          result->Success();
-        }
-        else
-        {
-          result->Error("Exception occurred", "write");
-        }
-      }
-      else if (method == "read")
-      {
-        auto key = this->GetValueKey(args);
-        if (key.has_value())
-        {
-          auto val = this->Read(key.value());
-          if (val.has_value())
-            result->Success(flutter::EncodableValue(val.value()));
-          else
-            result->Success();
-        }
-        else
-        {
-          result->Error("Exception occurred", "read");
-        }
-      }
-      else if (method == "readAll")
-      {
-        auto creds = this->ReadAll();
-        result->Success(flutter::EncodableValue(creds));
-      }
-      else if (method == "delete")
-      {
-        auto key = this->GetValueKey(args);
-        if (key.has_value())
-        {
-          this->Delete(key.value());
-          result->Success();
-        }
-        else
-        {
-          result->Error("Exception occurred", "delete");
-        }
-      }
-      else if (method == "deleteAll")
-      {
-        this->DeleteAll();
-        result->Success();
-      }
-      else if (method == "containsKey")
-      {
-        auto key = this->GetValueKey(args);
-        if (key.has_value())
-        {
-          auto contains_key = this->ContainsKey(key.value());
-          result->Success(flutter::EncodableValue(contains_key));
-        }
-        else
-        {
-          result->Error("Exception occurred", "containsKey");
-        }
-      }
-      else
-      {
-        result->NotImplemented();
-      }
-    }
-    catch (DWORD e)
-    {
-      auto str_code = this->GetErrorString(e);
-      result->Error("Exception encountered: " + str_code, method);
-    }
-  }
-
-  void FlutterSecureStorageWindowsPlugin::Write(const std::string &key, const std::string &val)
+  void FlutterSecureStorageWindowsPlugin::WriteItem(const std::string &key, const std::string &val)
   {
       //The recommended size for AES-GCM IV is 12 bytes
       const DWORD NONCE_SIZE = 12;
@@ -577,10 +529,11 @@ namespace
       if (ciphertext) {
           HeapFree(GetProcessHeap(), 0, ciphertext);
       }
-      throw std::runtime_error(error);
+      // Not std::runtime_error: with _HAS_EXCEPTIONS=0 it does not copy the message.
+      throw error;
   }
 
-  std::optional<std::string> FlutterSecureStorageWindowsPlugin::Read(const std::string &key)
+  std::optional<std::string> FlutterSecureStorageWindowsPlugin::ReadItem(const std::string &key)
   {
       const DWORD NONCE_SIZE = 12;
       const DWORD KEY_SIZE = 16;
@@ -732,7 +685,7 @@ namespace
       return returnVal;
   }
 
-  flutter::EncodableMap FlutterSecureStorageWindowsPlugin::ReadAll()
+  flutter::EncodableMap FlutterSecureStorageWindowsPlugin::ReadAllItems()
   {
       WIN32_FIND_DATA searchRes;
       HANDLE hFile;
@@ -756,7 +709,7 @@ namespace
           char* out = new char[fileName.length() + 1];
           size_t charsConverted = 0;
           wcstombs_s(&charsConverted, out, fileName.length() + 1, fileName.c_str(), fileName.length() + 1);
-          std::optional<std::string> val = this->Read(out);
+          std::optional<std::string> val = this->ReadItem(out);
           auto key = this->RemoveKeyPrefix(out);
           if (val.has_value()) {
               creds[key] = val.value();
@@ -790,7 +743,7 @@ namespace
     return creds;
   }
 
-  void FlutterSecureStorageWindowsPlugin::Delete(const std::string &key)
+  void FlutterSecureStorageWindowsPlugin::DeleteItem(const std::string &key)
   {
       std::wstring appSupportPath;
       GetApplicationSupportPath(appSupportPath);
@@ -817,7 +770,7 @@ namespace
     }
   }
 
-  void FlutterSecureStorageWindowsPlugin::DeleteAll()
+  void FlutterSecureStorageWindowsPlugin::DeleteAllItems()
   {
 
       WIN32_FIND_DATA searchRes;
@@ -872,7 +825,7 @@ namespace
     CredFree(pcreds);
   }
 
-  bool FlutterSecureStorageWindowsPlugin::ContainsKey(const std::string &key)
+  bool FlutterSecureStorageWindowsPlugin::ContainsItem(const std::string &key)
   {
       std::wstring appSupportPath;
       GetApplicationSupportPath(appSupportPath);

@@ -11,18 +11,8 @@ class FlutterSecureStorage(
     KeyStoreCipher()
   }
 
-  private var resetOnError = false
-
-  fun setOptions(options: Map<String, String>) {
-    resetOnError = options[OPTION_RESET_ON_ERROR] == OPTION_VALUE_TRUE
-  }
-
   private val dataStoreStorage: DataStoreStorage by lazy {
     DataStoreStorage(applicationContext)
-  }
-
-  fun getResetOnError(): Boolean {
-    return resetOnError
   }
 
   suspend fun containsKey(key: String): Boolean {
@@ -58,11 +48,5 @@ class FlutterSecureStorage(
 
   private fun decodeRawValue(value: String): String {
     return keyStoreCipher.decrypt(value)
-  }
-
-  companion object {
-    private const val OPTION_RESET_ON_ERROR = "resetOnError"
-
-    private const val OPTION_VALUE_TRUE = "true"
   }
 }
