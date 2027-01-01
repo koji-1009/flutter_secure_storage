@@ -32,7 +32,7 @@ The following table outlines the evolution of storage and encryption on Android,
 | **v11**           | _SharedPreferences_ (Default) <br> DataStore (Opt-in)   | Custom Implementation <br> (RSA/AES)                      | **Stabilization.** Removed unstable EncryptedSharedPreferences.                                                                                                                                                            |
 | **v12**           | _SharedPreferences_ (Default) <br> DataStore (Opt-in)   | **Android KeyStore** <br> (OS Standard)                   | **MANDATORY MIGRATION BRIDGE.** <br> **IMPORTANT:** This is the **LAST** version that supports migrating data from Custom Implementation. Users MUST upgrade to v12 and launch the app to migrate data to KeyStore format. |
 | **v13**           | **DataStore (Default)** <br> SharedPreferences (Legacy)  | **Android KeyStore ONLY**                                 | **BREAKING CHANGE.** <br> Support for Custom Implementation logic is **REMOVED**. Any data not already migrated to KeyStore (via v12) will be **LOST/UNREADABLE**. <br> Default backend switches to DataStore.             |
-| **v14**           | **DataStore ONLY**                                      | **Android KeyStore**                                      | **MANDATORY MIGRATION BRIDGE.** <br> SharedPreferences support is completely removed. <br> **IMPORTANT:** This is the **LAST** version that migrates keys stored with `preferencesKeyPrefix` to unprefixed keys. Users MUST upgrade to v14 and launch the app before upgrading to v15. |
+| **v14**           | **DataStore ONLY**                                      | **Android KeyStore**                                      | **MANDATORY MIGRATION BRIDGE.** <br> SharedPreferences support is completely removed. <br> **IMPORTANT:** This is the **LAST** version that migrates keys stored with `preferencesKeyPrefix` to unprefixed keys. Users MUST upgrade to v14 and launch the app before upgrading to v15 or later. |
 | **v15** (Current) | **DataStore ONLY**                                      | **Android KeyStore**                                      | **Finalization.** `preferencesKeyPrefix` and its migration logic are removed. Any data not already migrated (via v14) will be **LOST/UNREADABLE**.                                                                        |
 
 > [!IMPORTANT]
@@ -55,13 +55,13 @@ The following table outlines the evolution of storage and encryption on Android,
 > **In v14, keys are no longer stored with `preferencesKeyPrefix`.** Existing keys stored with the prefix are automatically migrated to unprefixed keys on first launch. This applies whether you use the default prefix or a custom one.
 > In v15, `preferencesKeyPrefix` and this migration logic have been removed.
 >
-> Therefore, **if you update directly from v13 or earlier to v15 without going through v14, all existing data will become unreadable and lost.**
+> Therefore, **if you update directly from v13 or earlier to v15 or later without going through v14, all existing data will become unreadable and lost.**
 >
 > Developers must follow these steps:
 >
 > 1. Update the app to **v14** and release it. If you use a custom `preferencesKeyPrefix`, keep passing the same value.
 > 2. Ensure users launch the v14 app to complete the internal key migration (migration happens automatically on first launch in v14).
-> 3. After a sufficient migration period, update to **v15**.
+> 3. After a sufficient migration period, update to **v15 or later**.
 
 ### Summary
 
@@ -71,7 +71,7 @@ The following table outlines the evolution of storage and encryption on Android,
 * **v14**: **DataStore** becomes the only supported backend. **SharedPreferences** support is removed. Keys stored with `preferencesKeyPrefix` are migrated to unprefixed keys.
 * **v15 (Current)**: `preferencesKeyPrefix` and its migration logic are removed.
 
-> **Note**: Direct upgrades from v12 or earlier to v14 or later are not supported. Users must go through each version in order (v12 -> v13 -> v14 -> v15). v13 migrates data from SharedPreferences to DataStore, and v14 migrates prefixed keys to unprefixed keys.
+> **Note**: Direct upgrades from v12 or earlier to v14 or later are not supported. Users must go through v12, v13 and v14 in order. v13 migrates data from SharedPreferences to DataStore, and v14 migrates prefixed keys to unprefixed keys. v15 has no migration logic, so once the v14 migration is complete, users can upgrade directly to v15 or any later version.
 
 ### iOS
 
@@ -79,8 +79,8 @@ The following table outlines the evolution of storage and encryption on Android,
 
 ### Windows & Linux
 
-**Planned for a later release**.
-The Android storage migration (v12-v15) is complete as of v15. Major updates for Windows and Linux are not included in v15.0.0 and will be addressed in a later release.
+**Planned for v16+**.
+v15 completes the Android storage changes (v12-v15). Major updates for Windows and Linux will be addressed in v16 or later.
 
 * **Windows**: [Issue #87](https://github.com/koji-1009/flutter_secure_storage/issues/87)
 * **Linux**: [Issue #88](https://github.com/koji-1009/flutter_secure_storage/issues/88)
