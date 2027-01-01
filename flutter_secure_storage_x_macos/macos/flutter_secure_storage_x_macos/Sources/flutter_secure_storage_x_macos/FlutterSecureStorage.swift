@@ -70,7 +70,7 @@ class FlutterSecureStorage {
     case errSecItemNotFound:
       return false
     default:
-      throw OSSecError(status: status)
+      throw PigeonError(status: status)
     }
   }
 
@@ -90,7 +90,7 @@ class FlutterSecureStorage {
     }
 
     guard status == errSecSuccess else {
-      throw OSSecError(status: status)
+      throw PigeonError(status: status)
     }
 
     guard let items = ref as? [[CFString: Any]] else {
@@ -125,7 +125,7 @@ class FlutterSecureStorage {
     }
 
     guard status == errSecSuccess else {
-      throw OSSecError(status: status)
+      throw PigeonError(status: status)
     }
 
     guard let data = ref as? Data else {
@@ -148,7 +148,7 @@ class FlutterSecureStorage {
 
     // Nothing to delete is not an error.
     guard status == errSecSuccess || status == errSecItemNotFound else {
-      throw OSSecError(status: status)
+      throw PigeonError(status: status)
     }
   }
 
@@ -168,11 +168,24 @@ class FlutterSecureStorage {
 
     let status = SecItemAdd(createQuery as CFDictionary, nil)
     guard status == errSecSuccess else {
-      throw OSSecError(status: status)
+      throw PigeonError(status: status)
     }
   }
 }
 
-struct OSSecError: Error {
-  var status: OSStatus
+extension PigeonError {
+  fileprivate convenience init(status: OSStatus) {
+    let message: String
+    if let errMsg = SecCopyErrorMessageString(status, nil) {
+      message = "Code: \(status), Message: \(errMsg)"
+    } else {
+      message = "Unknown security result code: \(status)"
+    }
+
+    self.init(
+      code: "Unexpected security result code",
+      message: message,
+      details: status
+    )
+  }
 }

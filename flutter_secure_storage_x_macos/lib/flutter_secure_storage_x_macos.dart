@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_x_macos/src/messages.g.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 
 /// macOS implementation of [FlutterSecureStoragePlatform].
 class FlutterSecureStorageMacOS extends FlutterSecureStoragePlatform {
-  FlutterSecureStorageMacOS({@visibleForTesting MacOsSecureStorageApi? api})
-    : _api = api ?? MacOsSecureStorageApi();
-
-  final MacOsSecureStorageApi _api;
+  final _api = MacOsSecureStorageApi();
 
   /// Registers this plugin.
   static void registerWith() {

@@ -104,35 +104,10 @@ public class FlutterSecureStoragePlugin: NSObject, FlutterPlugin,
     _ operation: @escaping () throws -> T
   ) {
     serialQueue.async {
-      let result: Result<T, Error>
-      do {
-        result = .success(try operation())
-      } catch let error as OSSecError {
-        result = .failure(error.toPigeonError())
-      } catch {
-        result = .failure(error)
-      }
-
+      let result = Result(catching: operation)
       DispatchQueue.main.async {
         completion(result)
       }
     }
-  }
-}
-
-extension OSSecError {
-  fileprivate func toPigeonError() -> PigeonError {
-    let message: String
-    if let errMsg = SecCopyErrorMessageString(status, nil) {
-      message = "Code: \(status), Message: \(errMsg)"
-    } else {
-      message = "Unknown security result code: \(status)"
-    }
-
-    return PigeonError(
-      code: "Unexpected security result code",
-      message: message,
-      details: status
-    )
   }
 }

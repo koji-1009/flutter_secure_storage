@@ -10,7 +10,7 @@ void main() {
   const options = StorageOptions(android: AndroidOptions(resetOnError: true));
   final message = AndroidOptionsMessage(resetOnError: true);
   final storage = FlutterSecureStorageAndroid();
-  final calls = <(String, Object?)>[];
+  final calls = <Object?>[];
 
   void mock(String method, List<Object?> reply) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -20,7 +20,7 @@ void main() {
             AndroidSecureStorageApi.pigeonChannelCodec,
           ),
           (arguments) async {
-            calls.add((method, arguments));
+            calls.add(arguments);
             return reply;
           },
         );
@@ -39,14 +39,13 @@ void main() {
   test('write', () async {
     mock('write', [null]);
     await storage.write(key: 'key', value: 'value', options: options);
-    expect(calls.single.$1, 'write');
-    expect(calls.single.$2, ['key', 'value', message]);
+    expect(calls.single, ['key', 'value', message]);
   });
 
   test('read', () async {
     mock('read', ['value']);
     expect(await storage.read(key: 'key', options: options), 'value');
-    expect(calls.single.$2, ['key', message]);
+    expect(calls.single, ['key', message]);
   });
 
   test('read returns null when there is no value', () async {
@@ -57,13 +56,13 @@ void main() {
   test('containsKey', () async {
     mock('containsKey', [true]);
     expect(await storage.containsKey(key: 'key', options: options), isTrue);
-    expect(calls.single.$2, ['key', message]);
+    expect(calls.single, ['key', message]);
   });
 
   test('delete', () async {
     mock('delete', [null]);
     await storage.delete(key: 'key', options: options);
-    expect(calls.single.$2, ['key', message]);
+    expect(calls.single, ['key', message]);
   });
 
   test('readAll', () async {
@@ -71,13 +70,13 @@ void main() {
       {'key': 'value'},
     ]);
     expect(await storage.readAll(options: options), {'key': 'value'});
-    expect(calls.single.$2, [message]);
+    expect(calls.single, [message]);
   });
 
   test('deleteAll', () async {
     mock('deleteAll', [null]);
     await storage.deleteAll(options: options);
-    expect(calls.single.$2, [message]);
+    expect(calls.single, [message]);
   });
 
   test('errors are thrown as PlatformException', () async {

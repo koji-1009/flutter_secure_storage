@@ -9,7 +9,7 @@ void main() {
 
   const options = StorageOptions();
   final storage = LegacyFlutterSecureStorageWindows();
-  final calls = <(String, Object?)>[];
+  final calls = <Object?>[];
 
   void mock(String method, List<Object?> reply) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -19,7 +19,7 @@ void main() {
             LegacySecureStorageApi.pigeonChannelCodec,
           ),
           (arguments) async {
-            calls.add((method, arguments));
+            calls.add(arguments);
             return reply;
           },
         );
@@ -30,25 +30,25 @@ void main() {
   test('write', () async {
     mock('write', [null]);
     await storage.write(key: 'key', value: 'value', options: options);
-    expect(calls.single.$2, ['key', 'value']);
+    expect(calls.single, ['key', 'value']);
   });
 
   test('read', () async {
     mock('read', ['value']);
     expect(await storage.read(key: 'key', options: options), 'value');
-    expect(calls.single.$2, ['key']);
+    expect(calls.single, ['key']);
   });
 
   test('containsKey', () async {
     mock('containsKey', [true]);
     expect(await storage.containsKey(key: 'key', options: options), isTrue);
-    expect(calls.single.$2, ['key']);
+    expect(calls.single, ['key']);
   });
 
   test('delete', () async {
     mock('delete', [null]);
     await storage.delete(key: 'key', options: options);
-    expect(calls.single.$2, ['key']);
+    expect(calls.single, ['key']);
   });
 
   test('readAll', () async {

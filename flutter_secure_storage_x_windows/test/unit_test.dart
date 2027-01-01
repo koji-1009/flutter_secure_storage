@@ -46,17 +46,17 @@ void main() {
     await cleanUpFiles();
   });
 
+  FlutterSecureStoragePlatform createTargetWithLegacy(
+    Future<Object?> Function(MethodCall) handler,
+  ) => ffi.createFlutterSecureStorageWindows(
+    LegacyFlutterSecureStorageWindows(api: FakeLegacySecureStorageApi(handler)),
+    ffi.DpapiJsonFileMapStorage(),
+  );
+
   group('Basic test cases', () {
-    FlutterSecureStoragePlatform createTarget() {
-      return ffi.createFlutterSecureStorageWindows(
-        LegacyFlutterSecureStorageWindows(
-          api: FakeLegacySecureStorageApi(
-            (call) async => fail('Legacy storage is called: ${call.method}'),
-          ),
-        ),
-        ffi.DpapiJsonFileMapStorage(),
-      );
-    }
+    FlutterSecureStoragePlatform createTarget() => createTargetWithLegacy(
+      (call) async => fail('Legacy storage is called: ${call.method}'),
+    );
 
     StorageOptions createOptions() => const StorageOptions();
 
@@ -276,16 +276,7 @@ void main() {
   // These cases depend on 'Basic cases' are passed corrrectly.
   // Just test backward compatibility logics.
   group('Backwards compatibilty cases', () {
-    FlutterSecureStoragePlatform createTarget(
-      Future<Object?> Function(MethodCall) handler,
-    ) {
-      return ffi.createFlutterSecureStorageWindows(
-        LegacyFlutterSecureStorageWindows(
-          api: FakeLegacySecureStorageApi(handler),
-        ),
-        ffi.DpapiJsonFileMapStorage(),
-      );
-    }
+    final createTarget = createTargetWithLegacy;
 
     StorageOptions createOptions() => const StorageOptions(
       windows: WindowsOptions(useBackwardCompatibility: true),
@@ -963,30 +954,24 @@ void main() {
   });
 
   group('Special charactors handling', () {
-    FlutterSecureStoragePlatform createTarget() {
-      return ffi.createFlutterSecureStorageWindows(
-        LegacyFlutterSecureStorageWindows(
-          api: FakeLegacySecureStorageApi((call) async {
-            switch (call.method) {
-              case 'read':
-                return null;
-              case 'readAll':
-                return <String, String>{};
-              case 'containsKey':
-                return false;
-              case 'write':
-                fail('write on legacy storage causes error for special chars.');
-              case 'delete':
-              case 'deleteAll':
-                return null;
-              default:
-                fail('Unexpected method call: $call');
-            }
-          }),
-        ),
-        ffi.DpapiJsonFileMapStorage(),
-      );
-    }
+    FlutterSecureStoragePlatform createTarget() =>
+        createTargetWithLegacy((call) async {
+          switch (call.method) {
+            case 'read':
+              return null;
+            case 'readAll':
+              return <String, String>{};
+            case 'containsKey':
+              return false;
+            case 'write':
+              fail('write on legacy storage causes error for special chars.');
+            case 'delete':
+            case 'deleteAll':
+              return null;
+            default:
+              fail('Unexpected method call: $call');
+          }
+        });
 
     StorageOptions createOptions() => const StorageOptions(
       windows: WindowsOptions(useBackwardCompatibility: true),

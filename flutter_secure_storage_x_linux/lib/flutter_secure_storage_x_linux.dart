@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_x_linux/src/messages.g.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 
 /// Linux implementation of [FlutterSecureStoragePlatform].
 class FlutterSecureStorageLinux extends FlutterSecureStoragePlatform {
-  FlutterSecureStorageLinux({@visibleForTesting SecureStorageApi? api})
-    : _api = api ?? SecureStorageApi();
-
-  final SecureStorageApi _api;
+  final _api = SecureStorageApi();
 
   /// Registers this plugin.
   static void registerWith() {

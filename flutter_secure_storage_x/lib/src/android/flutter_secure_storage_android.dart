@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_x/src/android/messages.g.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 
 /// Android implementation of [FlutterSecureStoragePlatform].
 class FlutterSecureStorageAndroid extends FlutterSecureStoragePlatform {
-  FlutterSecureStorageAndroid({@visibleForTesting AndroidSecureStorageApi? api})
-    : _api = api ?? AndroidSecureStorageApi();
-
-  final AndroidSecureStorageApi _api;
+  final _api = AndroidSecureStorageApi();
 
   /// Registers this plugin.
   static void registerWith() {

@@ -31,7 +31,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
     required String key,
     required StorageOptions options,
   }) async {
-    final map = await _storage.load(options);
+    final map = await _storage.load();
     if (map.containsKey(key)) {
       return true;
     }
@@ -48,11 +48,11 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
     required String key,
     required StorageOptions options,
   }) async {
-    final map = await _storage.load(options);
+    final map = await _storage.load();
     final initialSize = map.length;
     map.remove(key);
     if (map.length != initialSize) {
-      await _storage.save(map, options);
+      await _storage.save(map);
     }
 
     if (options.windows.useBackwardCompatibility) {
@@ -62,7 +62,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
 
   @override
   Future<void> deleteAll({required StorageOptions options}) async {
-    await _storage.clear(options);
+    await _storage.clear();
 
     if (options.windows.useBackwardCompatibility) {
       await _backwardCompatible.deleteAll(options: options);
@@ -74,7 +74,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
     required String key,
     required StorageOptions options,
   }) async {
-    final map = await _storage.load(options);
+    final map = await _storage.load();
 
     var result = map[key];
     if (options.windows.useBackwardCompatibility) {
@@ -86,7 +86,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
         if (compatible != null) {
           // Write back now, so the value should be retrieved from JSON file next.
           result = map[key] = compatible;
-          await _storage.save(map, options);
+          await _storage.save(map);
         }
       }
 
@@ -99,7 +99,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
 
   @override
   Future<Map<String, String>> readAll({required StorageOptions options}) async {
-    final map = await _storage.load(options);
+    final map = await _storage.load();
     if (!options.windows.useBackwardCompatibility) {
       // Just return a map.
       return map;
@@ -116,7 +116,7 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
     }
 
     // Write back now, so the value should be retrieved from JSON file next.
-    await _storage.save(map, options);
+    await _storage.save(map);
 
     // Clear old entries.
     await _backwardCompatible.deleteAll(options: options);
@@ -130,9 +130,9 @@ class FlutterSecureStorageWindows extends FlutterSecureStoragePlatform {
     required String value,
     required StorageOptions options,
   }) async {
-    final map = await _storage.load(options);
+    final map = await _storage.load();
     map[key] = value;
-    await _storage.save(map, options);
+    await _storage.save(map);
 
     if (options.windows.useBackwardCompatibility) {
       // Clear old entry.
@@ -149,9 +149,9 @@ FlutterSecureStorageWindows createFlutterSecureStorageWindows(
 
 @visibleForTesting
 abstract class MapStorage {
-  FutureOr<Map<String, String>> load(StorageOptions options);
-  FutureOr<void> save(Map<String, String> data, StorageOptions options);
-  FutureOr<void> clear(StorageOptions options);
+  FutureOr<Map<String, String>> load();
+  FutureOr<void> save(Map<String, String> data);
+  FutureOr<void> clear();
 }
 
 @visibleForTesting
@@ -170,7 +170,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<Map<String, String>> load(StorageOptions options) async {
+  FutureOr<Map<String, String>> load() async {
     final file = File(await _getJsonFilePath());
     if (!(await file.exists())) {
       return {};
@@ -286,7 +286,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<void> save(Map<String, String> data, StorageOptions options) async {
+  FutureOr<void> save(Map<String, String> data) async {
     final file = File(await _getJsonFilePath());
     final json = jsonEncode(data);
     final plainText = utf8.encode(json);
@@ -361,7 +361,7 @@ class DpapiJsonFileMapStorage extends MapStorage {
   }
 
   @override
-  FutureOr<void> clear(StorageOptions options) async {
+  FutureOr<void> clear() async {
     final file = File(await _getJsonFilePath());
     if (await file.exists()) {
       try {
