@@ -145,7 +145,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.read(
+  }) async => _platform.read(
     key: key,
     options: _selectOptions(
       iOptions,
@@ -175,7 +175,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.containsKey(
+  }) async => _platform.containsKey(
     key: key,
     options: _selectOptions(
       iOptions,
@@ -250,7 +250,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.readAll(
+  }) async => _platform.readAll(
     options: _selectOptions(
       iOptions,
       aOptions,
@@ -320,7 +320,7 @@ class FlutterSecureStorage {
   ///
   /// iOS: https://developer.apple.com/documentation/uikit/uiapplication/1622925-isprotecteddataavailable
   /// macOS: https://developer.apple.com/documentation/appkit/nsapplication/3752992-isprotecteddataavailable
-  Future<bool?> isCupertinoProtectedDataAvailable() =>
+  Future<bool?> isCupertinoProtectedDataAvailable() async =>
       _platform.isCupertinoProtectedDataAvailable();
 
   /// Initializes the storage with mock values for testing.
