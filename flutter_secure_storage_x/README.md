@@ -71,15 +71,19 @@ The following table outlines the evolution of storage and encryption on Android,
 * **v14**: **DataStore** becomes the only supported backend. **SharedPreferences** support is removed. Keys stored with `preferencesKeyPrefix` are migrated to unprefixed keys.
 * **v15 (Current)**: `preferencesKeyPrefix` and its migration logic are removed.
 
-> **Note**: Direct upgrades from v12 or earlier to v14 will not be supported. Users must upgrade to v13 first to migrate their data from SharedPreferences to DataStore.
+> **Note**: Direct upgrades from v12 or earlier to v14 or later are not supported. Users must go through each version in order (v12 -> v13 -> v14 -> v15). v13 migrates data from SharedPreferences to DataStore, and v14 migrates prefixed keys to unprefixed keys.
+
+### iOS
+
+* **v15 (Current)**: `onCupertinoProtectedDataAvailabilityChanged`, deprecated in v14, is removed. If you need to observe protected data availability, implement it in your app with native code. `isCupertinoProtectedDataAvailable` is still available.
 
 ### Windows & Linux
 
-**Planned for v15+**.
-The current priority is to resolve stability issues on Android (v12-v14). Major updates for Windows and Linux will be addressed in v15 or later.
+**Planned for a later release**.
+The Android storage migration (v12-v15) is complete as of v15. Major updates for Windows and Linux are not included in v15.0.0 and will be addressed in a later release.
 
-* **Windows**: [Issue #88](https://github.com/koji-1009/flutter_secure_storage/issues/88)
-* **Linux**: [Issue #87](https://github.com/koji-1009/flutter_secure_storage/issues/87)
+* **Windows**: [Issue #87](https://github.com/koji-1009/flutter_secure_storage/issues/87)
+* **Linux**: [Issue #88](https://github.com/koji-1009/flutter_secure_storage/issues/88)
 
 ## Platform Implementation
 
@@ -124,9 +128,9 @@ await storage.write(key: key, value: value);
 
 ### Background Access
 
-By default, this package configures both iOS Keychain and Android KeyStore to only allow data access when the device is unlocked. This is a security feature to protect sensitive data.
+By default, this package configures the iOS Keychain to only allow data access when the device is unlocked. This is a security feature to protect sensitive data.
 
-This means that if your app is launched in the background (e.g., by a push notification or background fetch) while the device is locked, any attempts to access the secure storage will fail.
+This means that on iOS, if your app is launched in the background (e.g., by a push notification or background fetch) while the device is locked, any attempts to access the secure storage will fail.
 
 If your application requires background access to the storage, you must configure this explicitly. This allows fetching secure values while the app is backgrounded by specifying `first_unlock` or `first_unlock_this_device`. The default, if not specified, is `unlocked`.
 
@@ -239,7 +243,7 @@ Supported from v2.0.0.
 On the web, all keys are stored in `localStorage`. This package offers an option to wrap these stored keys with an application-specific key to make analysis more difficult.
 
 ```dart
-final _storage = const FlutterSecureStorageX(
+final _storage = const FlutterSecureStorage(
   webOptions: WebOptions(
     wrapKey: '${your_application_specific_key}',
     wrapKeyIv: '${your_application_specific_iv}',
@@ -252,7 +256,7 @@ Generating and managing application-specific keys requires careful attention fro
 
 ### Linux
 
-You need `libsecret-1-dev` and `libjsoncpp-dev` on your machine to build the project, and `libsecret-1-0` and `libjsoncpp1` to run the application (add them as dependencies after packaging your app). If you are using Snapcraft to build the project, use the following:
+You need `libsecret-1-dev` on your machine to build the project, and `libsecret-1-0` to run the application (add it as a dependency after packaging your app). If you are using Snapcraft to build the project, use the following:
 
 ```yaml
 parts:
@@ -262,10 +266,8 @@ parts:
     flutter-target: lib/main.dart
     build-packages:
       - libsecret-1-dev
-      - libjsoncpp-dev
     stage-packages:
       - libsecret-1-0
-      - libjsoncpp-dev
 ```
 
 In addition to `libsecret`, you also need a keyring service. For this, you can use either `gnome-keyring` (for GNOME users), `ksecretsservice` (for KDE users), or other lightweight providers like [`secret-service`](https://github.com/yousefvand/secret-service).
