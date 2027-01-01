@@ -3,6 +3,47 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2027-01-01
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`flutter_secure_storage_x` - `v15.0.0`](#flutter_secure_storage_x---v1500)
+ - [`flutter_secure_storage_x_platform_interface` - `v3.0.0`](#flutter_secure_storage_x_platform_interface---v300)
+
+Packages with other changes:
+
+ - [`flutter_secure_storage_x_linux` - `v1.7.3`](#flutter_secure_storage_x_linux---v173)
+ - [`flutter_secure_storage_x_macos` - `v3.7.2`](#flutter_secure_storage_x_macos---v372)
+ - [`flutter_secure_storage_x_web` - `v2.4.2`](#flutter_secure_storage_x_web---v242)
+ - [`flutter_secure_storage_x_windows` - `v3.6.2`](#flutter_secure_storage_x_windows---v362)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `flutter_secure_storage_x_linux` - `v1.7.3`
+ - `flutter_secure_storage_x_macos` - `v3.7.2`
+ - `flutter_secure_storage_x_web` - `v2.4.2`
+ - `flutter_secure_storage_x_windows` - `v3.6.2`
+
+---
+
+#### `flutter_secure_storage_x` - `v15.0.0`
+
+ - **DOCS**: Clarify the upgrade path after v14 and move Windows/Linux to v16+. ([191e255b](https://github.com/koji-1009/flutter_secure_storage/commit/191e255b31505b23fd842f7724a7012d9f7dd376))
+ - **DOCS**: Update README for v15. ([0b964f43](https://github.com/koji-1009/flutter_secure_storage/commit/0b964f4371814244caa4874fdb7c2500cb12b15c))
+ - **BREAKING** **FEAT**: Remove onCupertinoProtectedDataAvailabilityChanged. ([2f97ad3d](https://github.com/koji-1009/flutter_secure_storage/commit/2f97ad3db393afc83abe63819bf1d69f0dd7e675))
+ - **BREAKING** **FEAT**: Remove preferencesKeyPrefix and legacy key migration. ([cf7b9990](https://github.com/koji-1009/flutter_secure_storage/commit/cf7b99905edbf7c6d7fb1e463f1b7f3efbd31b67))
+
+#### `flutter_secure_storage_x_platform_interface` - `v3.0.0`
+
+ - **BREAKING** **FEAT**: Remove onCupertinoProtectedDataAvailabilityChanged in platform interface. ([fe7a80ad](https://github.com/koji-1009/flutter_secure_storage/commit/fe7a80adf62423a4515b303709e81ee0a24ba003))
+
+
 ## 2026-11-01
 
 ### Changes

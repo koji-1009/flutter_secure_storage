@@ -1,3 +1,9 @@
+## 3.0.0
+
+> Note: This release has breaking changes.
+
+ - **BREAKING** **FEAT**: Remove onCupertinoProtectedDataAvailabilityChanged in platform interface. ([fe7a80ad](https://github.com/koji-1009/flutter_secure_storage/commit/fe7a80adf62423a4515b303709e81ee0a24ba003))
+
 ## 2.3.0
 
  - **REFACTOR**: Deprecate onCupertinoProtectedDataAvailabilityChanged in platform interface. ([c27675f9](https://github.com/koji-1009/flutter_secure_storage/commit/c27675f90b465b6b10176d1a0d2c1858ead64133))

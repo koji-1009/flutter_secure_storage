@@ -1,3 +1,12 @@
+## 15.0.0
+
+> Note: This release has breaking changes.
+
+ - **DOCS**: Clarify the upgrade path after v14 and move Windows/Linux to v16+. ([191e255b](https://github.com/koji-1009/flutter_secure_storage/commit/191e255b31505b23fd842f7724a7012d9f7dd376))
+ - **DOCS**: Update README for v15. ([0b964f43](https://github.com/koji-1009/flutter_secure_storage/commit/0b964f4371814244caa4874fdb7c2500cb12b15c))
+ - **BREAKING** **FEAT**: Remove onCupertinoProtectedDataAvailabilityChanged. ([2f97ad3d](https://github.com/koji-1009/flutter_secure_storage/commit/2f97ad3db393afc83abe63819bf1d69f0dd7e675))
+ - **BREAKING** **FEAT**: Remove preferencesKeyPrefix and legacy key migration. ([cf7b9990](https://github.com/koji-1009/flutter_secure_storage/commit/cf7b99905edbf7c6d7fb1e463f1b7f3efbd31b67))
+
 ## 14.0.2
 
  - Update a dependency to the latest release.
