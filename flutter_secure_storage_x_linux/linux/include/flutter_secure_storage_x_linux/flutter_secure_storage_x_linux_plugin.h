@@ -11,13 +11,6 @@ G_BEGIN_DECLS
 #define FLUTTER_PLUGIN_EXPORT
 #endif
 
-typedef struct _FlutterSecureStorageXLinuxPlugin FlutterSecureStorageXLinuxPlugin;
-typedef struct {
-  GObjectClass parent_class;
-} FlutterSecureStorageXLinuxPluginClass;
-
-FLUTTER_PLUGIN_EXPORT GType flutter_secure_storage_x_linux_plugin_get_type();
-
 FLUTTER_PLUGIN_EXPORT void flutter_secure_storage_x_linux_plugin_register_with_registrar(
     FlPluginRegistrar* registrar);
 

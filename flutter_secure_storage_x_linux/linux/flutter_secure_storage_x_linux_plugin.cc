@@ -7,17 +7,6 @@
 #include "include/Secret.hpp"
 #include "messages.g.h"
 
-#define FLUTTER_SECURE_STORAGE_X_LINUX_PLUGIN(obj)                                     \
-  (G_TYPE_CHECK_INSTANCE_CAST((obj), flutter_secure_storage_x_linux_plugin_get_type(), \
-                              FlutterSecureStorageXLinuxPlugin))
-
-struct _FlutterSecureStorageXLinuxPlugin
-{
-  GObject parent_instance;
-};
-
-G_DEFINE_TYPE(FlutterSecureStorageXLinuxPlugin, flutter_secure_storage_x_linux_plugin, g_object_get_type())
-
 static SecretStorage keyring;
 
 // Runs `body`, and converts the exceptions thrown by `keyring` to an error response.
@@ -126,31 +115,14 @@ static const FlutterSecureStorageXLinuxSecureStorageApiVTable api_vtable = {
     .delete_all = handle_delete_all,
 };
 
-static void flutter_secure_storage_x_linux_plugin_dispose(GObject *object)
-{
-  G_OBJECT_CLASS(flutter_secure_storage_x_linux_plugin_parent_class)->dispose(object);
-}
-
-static void flutter_secure_storage_x_linux_plugin_class_init(FlutterSecureStorageXLinuxPluginClass *klass)
-{
-  G_OBJECT_CLASS(klass)->dispose = flutter_secure_storage_x_linux_plugin_dispose;
-}
-
-static void flutter_secure_storage_x_linux_plugin_init(FlutterSecureStorageXLinuxPlugin *self) {}
-
 void flutter_secure_storage_x_linux_plugin_register_with_registrar(FlPluginRegistrar *registrar)
 {
-  FlutterSecureStorageXLinuxPlugin *plugin = FLUTTER_SECURE_STORAGE_X_LINUX_PLUGIN(
-      g_object_new(flutter_secure_storage_x_linux_plugin_get_type(), nullptr));
-
   flutter_secure_storage_x_linux_secure_storage_api_set_method_handlers(
       fl_plugin_registrar_get_messenger(registrar), nullptr, &api_vtable,
-      g_object_ref(plugin), g_object_unref);
+      nullptr, nullptr);
 
   g_autofree gchar *label = g_strdup_printf("%s/FlutterSecureStorage", APPLICATION_ID);
   g_autofree gchar *account = g_strdup_printf("%s.secureStorage", APPLICATION_ID);
   keyring.setLabel(label);
   keyring.addAttribute("account", account);
-
-  g_object_unref(plugin);
 }
