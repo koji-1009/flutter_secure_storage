@@ -16,20 +16,11 @@ class SecretStorage
 {
   FHashTable m_attributes;
   std::string label;
-  SecretSchema the_schema;
+  // Empty until resolveSchemaName is called.
+  std::string schema_name;
 
 public:
-  const char *getLabel() { return label.c_str(); }
   void setLabel(const char *label) { this->label = label; }
-
-  SecretStorage(const char *_label = "default") : label(_label)
-  {
-    the_schema = {label.c_str(),
-                  SECRET_SCHEMA_NONE,
-                  {
-                      {"account", SECRET_SCHEMA_ATTRIBUTE_STRING},
-                  }};
-  }
 
   void addAttribute(const char *key, const char *value)
   {
@@ -68,6 +59,7 @@ public:
 
   bool deleteKeyring()
   {
+    warmupKeyring();
     return storeToKeyring({});
   }
 
@@ -88,10 +80,12 @@ public:
       throw std::runtime_error(std::string("storeToKeyring: ") + encode_err->message);
     }
 
+    resolveSchemaName();
+    const SecretSchema schema = createSchema(schema_name.c_str(), SECRET_SCHEMA_NONE);
     g_autoptr(GError) err = nullptr;
 
     bool result = secret_password_storev_sync(
-        &the_schema, m_attributes.getGHashTable(), nullptr, label.c_str(),
+        &schema, m_attributes.getGHashTable(), nullptr, label.c_str(),
         output, nullptr, &err);
 
     if (err)
@@ -106,16 +100,10 @@ public:
   {
     warmupKeyring();
 
+    resolveSchemaName();
+
     std::map<std::string, std::string> value;
-    g_autoptr(GError) err = nullptr;
-
-    secret_autofree gchar *result = secret_password_lookupv_sync(
-        &the_schema, m_attributes.getGHashTable(), nullptr, &err);
-
-    if (err)
-    {
-      throw std::runtime_error(std::string("readFromKeyring: ") + err->message);
-    }
+    secret_autofree gchar *result = lookup(schema_name.c_str(), SECRET_SCHEMA_NONE);
     if (result != NULL && strcmp(result, "") != 0)
     {
       g_autoptr(FlJsonMessageCodec) codec = fl_json_message_codec_new();
@@ -152,6 +140,79 @@ public:
   }
 
 private:
+  static SecretSchema createSchema(const char *name, SecretSchemaFlags flags)
+  {
+    return {name, flags, {{"account", SECRET_SCHEMA_ATTRIBUTE_STRING}}};
+  }
+
+  gchar *lookup(const char *name, SecretSchemaFlags flags)
+  {
+    const SecretSchema schema = createSchema(name, flags);
+    g_autoptr(GError) err = nullptr;
+    gchar *result = secret_password_lookupv_sync(
+        &schema, m_attributes.getGHashTable(), nullptr, &err);
+    if (err)
+    {
+      throw std::runtime_error(std::string("lookup: ") + err->message);
+    }
+    return result;
+  }
+
+  // v15 and earlier passed a dangling pointer as the schema name, so the name of an existing item
+  // depends on the build that wrote it. Such an item keeps its name, so that it is updated in place
+  // and the stored data does not need a migration.
+  //
+  // Must be called after warmupKeyring.
+  void resolveSchemaName()
+  {
+    if (!schema_name.empty())
+    {
+      return;
+    }
+
+    const char *default_name = "com.koji_1009.flutter_secure_storage_x";
+    // The file backend of libsecret ignores the name, so it does not get past these lookups.
+    secret_autofree gchar *current = lookup(default_name, SECRET_SCHEMA_NONE);
+    secret_autofree gchar *any =
+        current == nullptr ? lookup(default_name, SECRET_SCHEMA_DONT_MATCH_NAME) : nullptr;
+    if (any == nullptr)
+    {
+      schema_name = default_name;
+      return;
+    }
+
+    const SecretSchema schema = createSchema(default_name, SECRET_SCHEMA_DONT_MATCH_NAME);
+    g_autoptr(GError) err = nullptr;
+    g_autolist(GObject) items = secret_service_search_sync(
+        nullptr, &schema, m_attributes.getGHashTable(), SECRET_SEARCH_ALL, nullptr, &err);
+    if (err)
+    {
+      throw std::runtime_error(std::string("resolveSchemaName: ") + err->message);
+    }
+
+    // Different builds may have written different items. The newest one has the current data.
+    std::string newest_name;
+    guint64 newest_modified = 0;
+    for (GList *each = items; each != nullptr; each = each->next)
+    {
+      SecretItem *item = SECRET_ITEM(each->data);
+      g_autoptr(GHashTable) attributes = secret_item_get_attributes(item);
+      const auto *name = static_cast<const gchar *>(g_hash_table_lookup(attributes, "xdg:schema"));
+      const guint64 modified = secret_item_get_modified(item);
+      if (name != nullptr && name[0] != '\0' &&
+          (newest_name.empty() || modified > newest_modified))
+      {
+        newest_name = name;
+        newest_modified = modified;
+      }
+    }
+    if (newest_name.empty())
+    {
+      throw std::runtime_error("resolveSchemaName: Stored item does not have a schema name");
+    }
+    schema_name = newest_name;
+  }
+
   // Search with schemas fails in cold keyrings.
   // https://gitlab.gnome.org/GNOME/gnome-keyring/-/issues/89
   //
@@ -170,7 +231,7 @@ private:
 
     const gchar *dummy_label = "FlutterSecureStorage Control";
 
-    // Store a dummy entry without `the_schema`.
+    // Store a dummy entry without a schema.
     bool success = secret_password_storev_sync(
         NULL, attributes.getGHashTable(), nullptr, dummy_label,
         "The meaning of life", nullptr, &err);
