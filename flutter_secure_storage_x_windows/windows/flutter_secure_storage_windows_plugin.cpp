@@ -25,6 +25,7 @@
 #include <fstream>
 #include <string>
 #include <regex>
+#include <vector>
 
 #pragma comment(lib, "version.lib")
 #pragma comment(lib, "bcrypt.lib")
@@ -94,6 +95,9 @@ namespace
     void DeleteAllItems();
 
     bool ContainsItem(const std::string &key);
+
+    // The result of GetApplicationSupportPath, which does not change while the app is running.
+    std::wstring applicationSupportPath;
   };
 
   const std::string ELEMENT_PREFERENCES_KEY_PREFIX = SECURE_STORAGE_KEY_PREFIX;
@@ -248,21 +252,29 @@ namespace
 
   DWORD FlutterSecureStorageWindowsPlugin::GetApplicationSupportPath(std::wstring &path)
   {
+      if (!applicationSupportPath.empty()) {
+          path = applicationSupportPath;
+          return ERROR_SUCCESS;
+      }
+
       std::wstring companyName;
       std::wstring productName;
       TCHAR nameBuffer[MAX_PATH + 1]{};
-      char* infoBuffer;
       DWORD versionInfoSize;
       DWORD resVal;
       UINT queryLen;
       LPVOID queryVal;
-      LPWSTR appdataPath;
-      std::wostringstream stream;
+      LPWSTR knownFolderPath = NULL;
+      std::wstring appdataPath;
 
-      SHGetKnownFolderPath(FOLDERID_RoamingAppData,KF_FLAG_DEFAULT,NULL,&appdataPath);
-      
-      if (nameBuffer == NULL) {
-          return ERROR_OUTOFMEMORY;
+      HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData,KF_FLAG_DEFAULT,NULL,&knownFolderPath);
+      if (SUCCEEDED(hr)) {
+          appdataPath = knownFolderPath;
+      }
+      // Must be freed even if the call failed.
+      CoTaskMemFree(knownFolderPath);
+      if (FAILED(hr)) {
+          return static_cast<DWORD>(hr);
       }
 
       resVal = GetModuleFileName(NULL,nameBuffer,MAX_PATH);
@@ -272,37 +284,33 @@ namespace
 
       versionInfoSize = GetFileVersionInfoSize(nameBuffer, NULL);
       if (versionInfoSize != 0) {
-          infoBuffer = (char*) calloc(versionInfoSize,sizeof(char));
-          if (infoBuffer == NULL) {
-              return ERROR_OUTOFMEMORY;
-          }
-          if (GetFileVersionInfo(nameBuffer, 0, versionInfoSize, infoBuffer) == 0) {
-              free(infoBuffer);
-              infoBuffer = NULL;
-          }
-          else {
-
-              if (VerQueryValue(infoBuffer, TEXT("\\StringFileInfo\\040904e4\\CompanyName"), &queryVal, &queryLen) != 0) {
+          std::vector<char> infoBuffer(versionInfoSize);
+          const bool hasVersionInfo = GetFileVersionInfo(nameBuffer, 0, versionInfoSize, infoBuffer.data()) != 0;
+          if (hasVersionInfo) {
+              if (VerQueryValue(infoBuffer.data(), TEXT("\\StringFileInfo\\040904e4\\CompanyName"), &queryVal, &queryLen) != 0) {
                   companyName = SanitizeDirString(std::wstring((const TCHAR*)queryVal));
               }
-              else if (VerQueryValue(infoBuffer, TEXT("\\StringFileInfo\\040904b0\\CompanyName"), &queryVal, &queryLen) != 0) {
+              else if (VerQueryValue(infoBuffer.data(), TEXT("\\StringFileInfo\\040904b0\\CompanyName"), &queryVal, &queryLen) != 0) {
                   companyName = SanitizeDirString(std::wstring((const TCHAR*)queryVal));
               }
               else {
                   companyName = L"placeholder_company";
               }
-              if (VerQueryValue(infoBuffer, TEXT("\\StringFileInfo\\040904e4\\ProductName"), &queryVal, &queryLen) != 0) {
+              if (VerQueryValue(infoBuffer.data(), TEXT("\\StringFileInfo\\040904e4\\ProductName"), &queryVal, &queryLen) != 0) {
                   productName = SanitizeDirString(std::wstring((const TCHAR*)queryVal));
               }
-              else if (VerQueryValue(infoBuffer, TEXT("\\StringFileInfo\\040904b0\\ProductName"), &queryVal, &queryLen) != 0) {
+              else if (VerQueryValue(infoBuffer.data(), TEXT("\\StringFileInfo\\040904b0\\ProductName"), &queryVal, &queryLen) != 0) {
                   productName = SanitizeDirString(std::wstring((const TCHAR*)queryVal));
               }
               else {
                   productName = L"placeholder_product";
               }
           }
-          stream << appdataPath << "\\" << companyName << "\\" << productName;
-          path = stream.str();
+          path = appdataPath + L"\\" + companyName + L"\\" + productName;
+          // Without the version info the path is incomplete, so try again in the next call.
+          if (hasVersionInfo) {
+              applicationSupportPath = path;
+          }
       }
       else {
           return GetLastError();
