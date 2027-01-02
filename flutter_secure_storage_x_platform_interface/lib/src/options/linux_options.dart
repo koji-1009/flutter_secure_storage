@@ -1,14 +1,7 @@
-part of '../flutter_secure_storage_x.dart';
-
 /// Specific options for Linux platform.
 /// Currently there are no specific linux options available.
-class LinuxOptions extends Options {
+class LinuxOptions {
   const LinuxOptions();
 
   static const LinuxOptions defaultOptions = LinuxOptions();
-
-  @override
-  Map<String, String> toMap() {
-    return <String, String>{};
-  }
 }

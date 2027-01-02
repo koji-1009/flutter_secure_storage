@@ -15,8 +15,12 @@ flutter:
       android:
         package: com.koji_1009.app.fluttersecurestorage
         pluginClass: FlutterSecureStoragePlugin
+        dartPluginClass: FlutterSecureStorageAndroid
+        dartFileName: src/android/flutter_secure_storage_android.dart
       ios:
         pluginClass: FlutterSecureStoragePlugin
+        dartPluginClass: FlutterSecureStorageIOS
+        dartFileName: src/ios/flutter_secure_storage_ios.dart
       linux:
         default_package: flutter_secure_storage_x_linux
       macos:
@@ -35,11 +39,13 @@ dependencies:
   flutter_secure_storage_x_platform_interface: ^3.0.0
   flutter_secure_storage_x_web: ^2.4.2
   flutter_secure_storage_x_windows: ^3.6.2
+  meta: ^1.16.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0 
+  flutter_lints: ^6.0.0
+  pigeon: ^32.0.0
 
 # We need to manually declare supported platforms, because pub.dev won't find them.
 platforms:

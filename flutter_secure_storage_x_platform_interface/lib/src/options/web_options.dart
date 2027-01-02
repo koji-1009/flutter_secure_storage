@@ -1,7 +1,5 @@
-part of '../flutter_secure_storage_x.dart';
-
 /// Specific options for web platform.
-class WebOptions extends Options {
+class WebOptions {
   const WebOptions({
     this.dbName = 'FlutterEncryptedStorage',
     this.publicKey = 'FlutterSecureStorage',
@@ -15,12 +13,4 @@ class WebOptions extends Options {
   final String publicKey;
   final String wrapKey;
   final String wrapKeyIv;
-
-  @override
-  Map<String, String> toMap() => <String, String>{
-    'dbName': dbName,
-    'publicKey': publicKey,
-    'wrapKey': wrapKey,
-    'wrapKeyIv': wrapKeyIv,
-  };
 }

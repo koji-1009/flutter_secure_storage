@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_x/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 
-part './options/android_options.dart';
-part './options/apple_options.dart';
-part './options/ios_options.dart';
-part './options/linux_options.dart';
-part './options/macos_options.dart';
-part './options/web_options.dart';
-part './options/windows_options.dart';
+export 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart'
+    show
+        AndroidOptions,
+        AppleOptions,
+        IOSOptions,
+        KeychainAccessibility,
+        LinuxOptions,
+        MacOsOptions,
+        WebOptions,
+        WindowsOptions;
 
 final Map<String, List<ValueChanged<String?>>> _listeners = {};
 
@@ -31,8 +34,6 @@ class FlutterSecureStorage {
     this.webOptions = WebOptions.defaultOptions,
     this.mOptions = MacOsOptions.defaultOptions,
   });
-
-  static const kUnsupportedPlatform = 'unsupported_platform';
 
   FlutterSecureStoragePlatform get _platform =>
       FlutterSecureStoragePlatform.instance;
@@ -144,7 +145,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.read(
+  }) async => _platform.read(
     key: key,
     options: _selectOptions(
       iOptions,
@@ -174,7 +175,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.containsKey(
+  }) async => _platform.containsKey(
     key: key,
     options: _selectOptions(
       iOptions,
@@ -249,7 +250,7 @@ class FlutterSecureStorage {
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  }) => _platform.readAll(
+  }) async => _platform.readAll(
     options: _selectOptions(
       iOptions,
       aOptions,
@@ -295,28 +296,22 @@ class FlutterSecureStorage {
     });
   }
 
-  /// Select correct options based on current platform
-  Map<String, String> _selectOptions(
+  /// Select the options given to the method, or the ones of this instance
+  StorageOptions _selectOptions(
     IOSOptions? iOptions,
     AndroidOptions? aOptions,
     LinuxOptions? lOptions,
     WebOptions? webOptions,
     MacOsOptions? mOptions,
     WindowsOptions? wOptions,
-  ) {
-    if (kIsWeb) {
-      return webOptions?.params ?? this.webOptions.params;
-    }
-
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.linux => lOptions?.params ?? this.lOptions.params,
-      TargetPlatform.iOS => iOptions?.params ?? this.iOptions.params,
-      TargetPlatform.android => aOptions?.params ?? this.aOptions.params,
-      TargetPlatform.windows => wOptions?.params ?? this.wOptions.params,
-      TargetPlatform.macOS => mOptions?.params ?? this.mOptions.params,
-      _ => throw UnsupportedError(kUnsupportedPlatform),
-    };
-  }
+  ) => StorageOptions(
+    android: aOptions ?? this.aOptions,
+    iOS: iOptions ?? this.iOptions,
+    linux: lOptions ?? this.lOptions,
+    macOS: mOptions ?? this.mOptions,
+    web: webOptions ?? this.webOptions,
+    windows: wOptions ?? this.wOptions,
+  );
 
   /// iOS and macOS only feature.
   ///
@@ -326,10 +321,7 @@ class FlutterSecureStorage {
   /// iOS: https://developer.apple.com/documentation/uikit/uiapplication/1622925-isprotecteddataavailable
   /// macOS: https://developer.apple.com/documentation/appkit/nsapplication/3752992-isprotecteddataavailable
   Future<bool?> isCupertinoProtectedDataAvailable() async =>
-      _platform is MethodChannelFlutterSecureStorage
-      ? await (_platform as MethodChannelFlutterSecureStorage)
-            .isCupertinoProtectedDataAvailable()
-      : null;
+      _platform.isCupertinoProtectedDataAvailable();
 
   /// Initializes the storage with mock values for testing.
   @visibleForTesting

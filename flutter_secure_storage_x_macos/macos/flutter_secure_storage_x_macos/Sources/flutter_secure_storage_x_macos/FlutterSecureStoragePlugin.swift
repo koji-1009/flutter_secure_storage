@@ -7,7 +7,9 @@
 
 import FlutterMacOS
 
-public class FlutterSecureStoragePlugin: NSObject, FlutterPlugin {
+public class FlutterSecureStoragePlugin: NSObject, FlutterPlugin,
+  MacOsSecureStorageApi
+{
   private let flutterSecureStorageManager: FlutterSecureStorage =
     FlutterSecureStorage()
   private let serialQueue = DispatchQueue(
@@ -15,305 +17,97 @@ public class FlutterSecureStoragePlugin: NSObject, FlutterPlugin {
   )
 
   public static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(
-      name: "plugins.koji-1009.com/flutter_secure_storage",
-      binaryMessenger: registrar.messenger
+    MacOsSecureStorageApiSetup.setUp(
+      binaryMessenger: registrar.messenger,
+      api: FlutterSecureStoragePlugin()
     )
-    let instance = FlutterSecureStoragePlugin()
-    registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
-  public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult)
-  {
-    func handleResult(_ value: Any?) {
-      DispatchQueue.main.async {
-        result(value)
-      }
-    }
-
-    serialQueue.async {
-      switch call.method {
-      case "read":
-        self.read(call, handleResult)
-      case "write":
-        self.write(call, handleResult)
-      case "delete":
-        self.delete(call, handleResult)
-      case "deleteAll":
-        self.deleteAll(call, handleResult)
-      case "readAll":
-        self.readAll(call, handleResult)
-      case "containsKey":
-        self.containsKey(call, handleResult)
-      case "isProtectedDataAvailable":
-        // NSApplication is not thread safe
-        DispatchQueue.main.async {
-          if #available(macOS 12.0, *) {
-            result(NSApplication.shared.isProtectedDataAvailable)
-          } else {
-            result(true)
-          }
-        }
-      default:
-        handleResult(FlutterMethodNotImplemented)
-      }
-    }
-  }
-
-  private func read(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
+  func write(
+    key: String,
+    value: String,
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<Void, Error>) -> Void
   ) {
-    let values = parseCall(call)
-    if values.key == nil {
-      result(
-        FlutterError.init(
-          code: "Missing Parameter",
-          message: "read requires key parameter",
-          details: nil
-        )
+    perform(completion) {
+      try self.flutterSecureStorageManager.write(
+        key: key,
+        value: value,
+        options: options
       )
-      return
     }
-
-    let response = flutterSecureStorageManager.read(
-      key: values.key!,
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-    handleResponse(response, result)
   }
 
-  private func write(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
+  func read(
+    key: String,
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<String?, Error>) -> Void
   ) {
-    if !((call.arguments as! [String: Any?])["value"] is String) {
-      result(
-        FlutterError.init(
-          code: "Invalid Parameter",
-          message: "value parameter must be String",
-          details: nil
-        )
-      )
-      return
+    perform(completion) {
+      try self.flutterSecureStorageManager.read(key: key, options: options)
     }
-
-    let values = parseCall(call)
-    if values.key == nil {
-      result(
-        FlutterError.init(
-          code: "Missing Parameter",
-          message: "write requires key parameter",
-          details: nil
-        )
-      )
-      return
-    }
-
-    if values.value == nil {
-      result(
-        FlutterError.init(
-          code: "Missing Parameter",
-          message: "write requires value parameter",
-          details: nil
-        )
-      )
-      return
-    }
-
-    let response = flutterSecureStorageManager.write(
-      key: values.key!,
-      value: values.value!,
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-
-    handleResponse(response, result)
   }
 
-  private func delete(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
+  func containsKey(
+    key: String,
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<Bool, Error>) -> Void
   ) {
-    let values = parseCall(call)
-    if values.key == nil {
-      result(
-        FlutterError.init(
-          code: "Missing Parameter",
-          message: "delete requires key parameter",
-          details: nil
-        )
+    perform(completion) {
+      try self.flutterSecureStorageManager.containsKey(
+        key: key,
+        options: options
       )
-      return
-    }
-
-    let response = flutterSecureStorageManager.delete(
-      key: values.key!,
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-
-    handleResponse(response, result)
-  }
-
-  private func deleteAll(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
-  ) {
-    let values = parseCall(call)
-    let response = flutterSecureStorageManager.deleteAll(
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-
-    handleResponse(response, result)
-  }
-
-  private func readAll(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
-  ) {
-    let values = parseCall(call)
-    let response = flutterSecureStorageManager.readAll(
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-
-    handleResponse(response, result)
-  }
-
-  private func containsKey(
-    _ call: FlutterMethodCall,
-    _ result: @escaping FlutterResult
-  ) {
-    let values = parseCall(call)
-    guard let key = values.key else {
-      result(
-        FlutterError(
-          code: "Missing Parameter",
-          message: "containsKey requires key parameter",
-          details: nil
-        )
-      )
-      return
-    }
-
-    let response = flutterSecureStorageManager.containsKey(
-      key: key,
-      groupId: values.groupId,
-      accountName: values.accountName,
-      synchronizable: values.synchronizable,
-      accessibility: values.accessibility,
-      useDataProtectionKeyChain: values.useDataProtectionKeyChain
-    )
-
-    switch response {
-    case .success(let exists):
-      result(exists)
-      break
-    case .failure(let err):
-      var errorMessage = ""
-
-      if let errMsg = SecCopyErrorMessageString(err.status, nil) as? String {
-        errorMessage = "Code: \(err.status), Message: \(errMsg)"
-      } else {
-        errorMessage = "Unknown security result code: \(err.status)"
-      }
-      result(
-        FlutterError.init(
-          code: "Unexpected security result code",
-          message: errorMessage,
-          details: err.status
-        )
-      )
-      break
     }
   }
 
-  private func parseCall(_ call: FlutterMethodCall)
-    -> FlutterSecureStorageRequest
-  {
-    let arguments = call.arguments as! [String: Any?]
-    let options = arguments["options"] as! [String: Any?]
-
-    let accountName = options["accountName"] as? String
-    let groupId = options["groupId"] as? String
-    let synchronizableString = options["synchronizable"] as? String
-    let useDataProtectionKeyChainString =
-      options["useDataProtectionKeyChain"] as? String
-
-    let synchronizable: Bool =
-      synchronizableString != nil ? Bool(synchronizableString!)! : false
-    let useDataProtectionKeyChain: Bool =
-      useDataProtectionKeyChainString != nil
-      ? Bool(useDataProtectionKeyChainString!)! : true
-
-    let key = arguments["key"] as? String
-    let accessibility = options["accessibility"] as? String
-    let value = arguments["value"] as? String
-
-    return FlutterSecureStorageRequest(
-      accountName: accountName,
-      groupId: groupId,
-      synchronizable: synchronizable,
-      useDataProtectionKeyChain: useDataProtectionKeyChain,
-      accessibility: accessibility,
-      key: key,
-      value: value
-    )
+  func delete(
+    key: String,
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<Void, Error>) -> Void
+  ) {
+    perform(completion) {
+      try self.flutterSecureStorageManager.delete(key: key, options: options)
+    }
   }
 
-  private func handleResponse(
-    _ response: FlutterSecureStorageResponse,
-    _ result: @escaping FlutterResult
+  func readAll(
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<[String: String], Error>) -> Void
   ) {
-    if let status = response.status {
-      if status == noErr {
-        result(response.value)
-      } else {
-        var errorMessage = ""
+    perform(completion) {
+      try self.flutterSecureStorageManager.readAll(options: options)
+    }
+  }
 
-        if let errMsg = SecCopyErrorMessageString(status, nil) as? String {
-          errorMessage = "Code: \(status), Message: \(errMsg)"
-        } else {
-          errorMessage = "Unknown security result code: \(status)"
-        }
-        result(
-          FlutterError.init(
-            code: "Unexpected security result code",
-            message: errorMessage,
-            details: status
-          )
-        )
-      }
+  func deleteAll(
+    options: MacOsOptionsMessage,
+    completion: @escaping (Result<Void, Error>) -> Void
+  ) {
+    perform(completion) {
+      try self.flutterSecureStorageManager.deleteAll(options: options)
+    }
+  }
+
+  // Called on the main thread, as NSApplication requires.
+  func isProtectedDataAvailable() throws -> Bool {
+    if #available(macOS 12.0, *) {
+      return NSApplication.shared.isProtectedDataAvailable
     } else {
-      result(response.value)
+      return true
     }
   }
 
-  struct FlutterSecureStorageRequest {
-    var accountName: String?
-    var groupId: String?
-    var synchronizable: Bool
-    var useDataProtectionKeyChain: Bool
-    var accessibility: String?
-    var key: String?
-    var value: String?
+  /// Runs the operations one at a time in arrival order, and replies on the main thread.
+  private func perform<T>(
+    _ completion: @escaping (Result<T, Error>) -> Void,
+    _ operation: @escaping () throws -> T
+  ) {
+    serialQueue.async {
+      let result = Result(catching: operation)
+      DispatchQueue.main.async {
+        completion(result)
+      }
+    }
   }
 }

@@ -11,10 +11,6 @@ import 'package:web/web.dart' as web;
 
 /// Web implementation of FlutterSecureStorage
 class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
-  static const _publicKey = 'publicKey';
-  static const _wrapKey = 'wrapKey';
-  static const _wrapKeyIv = 'wrapKeyIv';
-
   /// Registrar for FlutterSecureStorageWeb
   static void registerWith(Registrar registrar) {
     FlutterSecureStoragePlatform.instance = FlutterSecureStorageWeb();
@@ -24,9 +20,9 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
   @override
   Future<bool> containsKey({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
-    return web.window.localStorage.has('${options[_publicKey]!}.$key');
+    return web.window.localStorage.has('${options.web.publicKey}.$key');
   }
 
   /// Deletes associated value for the given [key].
@@ -35,15 +31,15 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
   @override
   Future<void> delete({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
-    web.window.localStorage.removeItem('${options[_publicKey]!}.$key');
+    web.window.localStorage.removeItem('${options.web.publicKey}.$key');
   }
 
   /// Deletes all keys with associated values.
   @override
-  Future<void> deleteAll({required Map<String, String> options}) async {
-    final publicKey = options[_publicKey]!;
+  Future<void> deleteAll({required StorageOptions options}) async {
+    final publicKey = options.web.publicKey;
     final keys = [publicKey];
     for (int j = 0; j < web.window.localStorage.length; j++) {
       final key = web.window.localStorage.key(j) ?? '';
@@ -66,22 +62,20 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
   @override
   Future<String?> read({
     required String key,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final value = web.window.localStorage.getItem(
-      '${options[_publicKey]!}.$key',
+      '${options.web.publicKey}.$key',
     );
 
-    return await _decryptValue(value, options);
+    return await _decryptValue(value, options.web);
   }
 
   /// Decrypts and returns all keys with associated values.
   @override
-  Future<Map<String, String>> readAll({
-    required Map<String, String> options,
-  }) async {
+  Future<Map<String, String>> readAll({required StorageOptions options}) async {
     final map = <String, String>{};
-    final prefix = '${options[_publicKey]!}.';
+    final prefix = '${options.web.publicKey}.';
     for (int j = 0; j < web.window.localStorage.length; j++) {
       final key = web.window.localStorage.key(j) ?? '';
       if (!key.startsWith(prefix)) {
@@ -90,7 +84,7 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
 
       final value = await _decryptValue(
         web.window.localStorage.getItem(key),
-        options,
+        options.web,
       );
 
       if (value == null) {
@@ -109,11 +103,11 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
 
   Future<web.CryptoKey> _getEncryptionKey(
     js_interop.JSAny algorithm,
-    Map<String, String> options,
+    WebOptions options,
   ) async {
     late web.CryptoKey encryptionKey;
-    final key = options[_publicKey]!;
-    final useWrapKey = options[_wrapKey]?.isNotEmpty ?? false;
+    final key = options.publicKey;
+    final useWrapKey = options.wrapKey.isNotEmpty;
 
     if (web.window.localStorage.has(key)) {
       final jwk = base64Decode(web.window.localStorage.getItem(key)!);
@@ -174,8 +168,8 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
     return encryptionKey;
   }
 
-  Future<web.CryptoKey> _getWrapKey(Map<String, String> options) async {
-    final wrapKey = base64Decode(options[_wrapKey]!);
+  Future<web.CryptoKey> _getWrapKey(WebOptions options) async {
+    final wrapKey = base64Decode(options.wrapKey);
     final algorithm = _getWrapAlgorithm(options);
     return await web.window.crypto.subtle
         .importKey(
@@ -188,8 +182,8 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
         .toDart;
   }
 
-  js_interop.JSAny _getWrapAlgorithm(Map<String, String> options) {
-    final iv = base64Decode(options[_wrapKeyIv]!);
+  js_interop.JSAny _getWrapAlgorithm(WebOptions options) {
+    final iv = base64Decode(options.wrapKeyIv);
     return _getAlgorithm(iv);
   }
 
@@ -201,7 +195,7 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
   Future<void> write({
     required String key,
     required String value,
-    required Map<String, String> options,
+    required StorageOptions options,
   }) async {
     final iv = (web.window.crypto.getRandomValues(
       Uint8List(12).toJS,
@@ -209,7 +203,7 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
 
     final algorithm = _getAlgorithm(iv);
 
-    final encryptionKey = await _getEncryptionKey(algorithm, options);
+    final encryptionKey = await _getEncryptionKey(algorithm, options.web);
 
     final encryptedContent =
         (await web.window.crypto.subtle
@@ -224,13 +218,10 @@ class FlutterSecureStorageWeb extends FlutterSecureStoragePlatform {
     final encoded =
         '${base64Encode(iv)}.${base64Encode(encryptedContent.toDart.asUint8List())}';
 
-    web.window.localStorage.setItem('${options[_publicKey]!}.$key', encoded);
+    web.window.localStorage.setItem('${options.web.publicKey}.$key', encoded);
   }
 
-  Future<String?> _decryptValue(
-    String? cypherText,
-    Map<String, String> options,
-  ) async {
+  Future<String?> _decryptValue(String? cypherText, WebOptions options) async {
     if (cypherText == null) {
       return null;
     }

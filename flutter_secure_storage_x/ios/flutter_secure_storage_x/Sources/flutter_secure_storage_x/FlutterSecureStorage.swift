@@ -8,106 +8,70 @@
 import Foundation
 
 class FlutterSecureStorage {
-  private func parseAccessibleAttr(accessibility: String) -> CFString {
+  private func accessibleAttr(
+    _ accessibility: KeychainAccessibilityMessage
+  ) -> CFString {
     switch accessibility {
-    case "passcode":
+    case .passcode:
       return kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
-    case "unlocked":
+    case .unlocked:
       return kSecAttrAccessibleWhenUnlocked
-    case "unlocked_this_device":
+    case .unlockedThisDevice:
       return kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-    case "first_unlock":
+    case .firstUnlock:
       return kSecAttrAccessibleAfterFirstUnlock
-    case "first_unlock_this_device":
+    case .firstUnlockThisDevice:
       return kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    default:
-      return kSecAttrAccessibleWhenUnlocked
     }
   }
 
+  /// The query to find the items.
+  ///
+  /// The accessibility and synchronizable options only apply to new items, so they are not part of it.
   private func baseQuery(
     key: String?,
-    groupId: String?,
-    accountName: String?,
-    synchronizable: Bool?,
-    accessibility: String?,
-    returnData: Bool?
+    options: IOSOptionsMessage
   ) -> [CFString: Any] {
     var keychainQuery: [CFString: Any] = [
-      kSecClass: kSecClassGenericPassword
+      kSecClass: kSecClassGenericPassword,
+      kSecAttrSynchronizable: kSecAttrSynchronizableAny,
     ]
-
-    if let accessibility = accessibility {
-      keychainQuery[kSecAttrAccessible] = parseAccessibleAttr(
-        accessibility: accessibility
-      )
-    }
 
     if let key = key {
       keychainQuery[kSecAttrAccount] = key
     }
 
-    if let groupId = groupId {
+    if let groupId = options.groupId {
       keychainQuery[kSecAttrAccessGroup] = groupId
     }
 
-    if let accountName = accountName {
+    if let accountName = options.accountName {
       keychainQuery[kSecAttrService] = accountName
-    }
-
-    switch synchronizable {
-    case .some(let value):
-      keychainQuery[kSecAttrSynchronizable] = value
-    case .none:
-      keychainQuery[kSecAttrSynchronizable] = kSecAttrSynchronizableAny
-    }
-
-    if let returnData = returnData {
-      keychainQuery[kSecReturnData] = returnData
     }
 
     return keychainQuery
   }
 
-  internal func containsKey(key: String, groupId: String?, accountName: String?)
-    -> Result<Bool, OSSecError>
+  internal func containsKey(key: String, options: IOSOptionsMessage) throws
+    -> Bool
   {
-    // The accessibility parameter has no influence on uniqueness.
-    let keychainQuery = baseQuery(
-      key: key,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: nil,
-      accessibility: nil,
-      returnData: false
-    )
-    let status = SecItemCopyMatching(keychainQuery as CFDictionary, nil)
+    var keychainQuery = baseQuery(key: key, options: options)
+    keychainQuery[kSecReturnData] = false
 
+    let status = SecItemCopyMatching(keychainQuery as CFDictionary, nil)
     switch status {
     case errSecSuccess:
-      return .success(true)
+      return true
     case errSecItemNotFound:
-      return .success(false)
+      return false
     default:
-      return .failure(OSSecError(status: status))
+      throw PigeonError(status: status)
     }
   }
 
-  internal func readAll(
-    groupId: String?,
-    accountName: String?,
-    synchronizable: Bool?,
-    accessibility: String?
-  ) -> FlutterSecureStorageResponse {
-    var keychainQuery = baseQuery(
-      key: nil,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: nil,
-      accessibility: nil,
-      returnData: true
-    )
-
+  internal func readAll(options: IOSOptionsMessage) throws -> [String: String] {
+    var keychainQuery = baseQuery(key: nil, options: options)
+    keychainQuery[kSecReturnData] = true
     keychainQuery[kSecMatchLimit] = kSecMatchLimitAll
     keychainQuery[kSecReturnAttributes] = true
 
@@ -115,16 +79,15 @@ class FlutterSecureStorage {
     let status = SecItemCopyMatching(keychainQuery as CFDictionary, &ref)
 
     if status == errSecItemNotFound {
-      // readAll() returns all elements, so return nil if the items does not exist
-      return FlutterSecureStorageResponse(status: errSecSuccess, value: nil)
+      return [:]
     }
 
-    guard status == noErr else {
-      return FlutterSecureStorageResponse(status: status, value: nil)
+    guard status == errSecSuccess else {
+      throw PigeonError(status: status)
     }
 
     guard let items = ref as? [[CFString: Any]] else {
-      return FlutterSecureStorageResponse(status: errSecSuccess, value: [:])
+      return [:]
     }
 
     var results: [String: String] = [:]
@@ -138,114 +101,83 @@ class FlutterSecureStorage {
       results[key] = value
     }
 
-    return FlutterSecureStorageResponse(status: errSecSuccess, value: results)
+    return results
   }
 
-  internal func read(key: String, groupId: String?, accountName: String?)
-    -> FlutterSecureStorageResponse
+  internal func read(key: String, options: IOSOptionsMessage) throws -> String?
   {
-    let keychainQuery = baseQuery(
-      key: key,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: nil,
-      accessibility: nil,
-      returnData: true
-    )
+    var keychainQuery = baseQuery(key: key, options: options)
+    keychainQuery[kSecReturnData] = true
 
     var ref: AnyObject?
     let status = SecItemCopyMatching(keychainQuery as CFDictionary, &ref)
 
     if status == errSecItemNotFound {
-      return FlutterSecureStorageResponse(status: errSecSuccess, value: nil)
+      return nil
     }
 
-    guard status == noErr, let data = ref as? Data else {
-      return FlutterSecureStorageResponse(status: status, value: nil)
+    guard status == errSecSuccess else {
+      throw PigeonError(status: status)
     }
 
-    let value = String(data: data, encoding: .utf8)
-    return FlutterSecureStorageResponse(status: status, value: value)
+    guard let data = ref as? Data else {
+      return nil
+    }
+
+    return String(data: data, encoding: .utf8)
   }
 
-  internal func deleteAll(groupId: String?, accountName: String?)
-    -> FlutterSecureStorageResponse
-  {
-    let keychainQuery = baseQuery(
-      key: nil,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: nil,
-      accessibility: nil,
-      returnData: nil
-    )
-    let status = SecItemDelete(keychainQuery as CFDictionary)
-
-    if status == errSecItemNotFound {
-      // deleteAll() deletes all items, so return nil if the items does not exist
-      return FlutterSecureStorageResponse(status: errSecSuccess, value: nil)
-    }
-
-    return FlutterSecureStorageResponse(status: status, value: nil)
+  internal func deleteAll(options: IOSOptionsMessage) throws {
+    try deleteItems(baseQuery(key: nil, options: options))
   }
 
-  internal func delete(key: String, groupId: String?, accountName: String?)
-    -> FlutterSecureStorageResponse
-  {
-    let keychainQuery = baseQuery(
-      key: key,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: nil,
-      accessibility: nil,
-      returnData: nil
-    )
+  internal func delete(key: String, options: IOSOptionsMessage) throws {
+    try deleteItems(baseQuery(key: key, options: options))
+  }
+
+  private func deleteItems(_ keychainQuery: [CFString: Any]) throws {
     let status = SecItemDelete(keychainQuery as CFDictionary)
 
-    if status == errSecItemNotFound {
-      return FlutterSecureStorageResponse(status: errSecSuccess, value: nil)
+    // Nothing to delete is not an error.
+    guard status == errSecSuccess || status == errSecItemNotFound else {
+      throw PigeonError(status: status)
     }
-
-    return FlutterSecureStorageResponse(status: status, value: nil)
   }
 
   internal func write(
     key: String,
     value: String,
-    groupId: String?,
-    accountName: String?,
-    synchronizable: Bool?,
-    accessibility: String?
-  ) -> FlutterSecureStorageResponse {
-    guard let valueData = value.data(using: .utf8) else {
-      return FlutterSecureStorageResponse(status: errSecParam, value: nil)
-    }
+    options: IOSOptionsMessage
+  ) throws {
+    try delete(key: key, options: options)
 
-    let deleteResult = delete(key: key, groupId: groupId, accountName: accountName)
-    if let status = deleteResult.status, status != errSecSuccess {
-      return deleteResult
+    var createQuery = baseQuery(key: key, options: options)
+    createQuery[kSecAttrSynchronizable] = options.synchronizable
+    if let accessibility = options.accessibility {
+      createQuery[kSecAttrAccessible] = accessibleAttr(accessibility)
     }
-    
-    var createQuery = baseQuery(
-      key: key,
-      groupId: groupId,
-      accountName: accountName,
-      synchronizable: synchronizable,
-      accessibility: accessibility,
-      returnData: nil
-    )
-    createQuery[kSecValueData] = valueData
+    createQuery[kSecValueData] = Data(value.utf8)
 
-    let addStatus = SecItemAdd(createQuery as CFDictionary, nil)
-    return FlutterSecureStorageResponse(status: addStatus, value: nil)
+    let status = SecItemAdd(createQuery as CFDictionary, nil)
+    guard status == errSecSuccess else {
+      throw PigeonError(status: status)
+    }
   }
 }
 
-struct FlutterSecureStorageResponse {
-  var status: OSStatus?
-  var value: Any?
-}
+extension PigeonError {
+  fileprivate convenience init(status: OSStatus) {
+    let message: String
+    if let errMsg = SecCopyErrorMessageString(status, nil) {
+      message = "Code: \(status), Message: \(errMsg)"
+    } else {
+      message = "Unknown security result code: \(status)"
+    }
 
-struct OSSecError: Error {
-  var status: OSStatus
+    self.init(
+      code: "Unexpected security result code",
+      message: message,
+      details: status
+    )
+  }
 }

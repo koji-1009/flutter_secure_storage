@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage_x_platform_interface/flutter_secure_storage_x_platform_interface.dart';
 import 'package:flutter_secure_storage_x_windows/flutter_secure_storage_x_windows.dart';
+// ignore: implementation_imports
+import 'package:flutter_secure_storage_x_windows/src/legacy_flutter_secure_storage_windows.dart';
 import 'package:material_ui/material_ui.dart';
 
 // testing application.
@@ -23,7 +25,7 @@ class MyAppState extends State<MyApp> {
       TextEditingController();
   final TextEditingController resultDetailFieldController =
       TextEditingController();
-  final GlobalKey<LabeledCheckboxState> useMethodChannelOnlyKey = GlobalKey();
+  final GlobalKey<LabeledCheckboxState> useLegacyStorageOnlyKey = GlobalKey();
   final GlobalKey<LabeledCheckboxState> useBackwardCompatibilityKey =
       GlobalKey();
 
@@ -31,7 +33,7 @@ class MyAppState extends State<MyApp> {
 
   FlutterSecureStoragePlatform _flutterSecureStorageWindowsPlugin =
       FlutterSecureStorageWindows();
-  final Map<String, String> _options = {'useBackwardCompatibility': 'false'};
+  StorageOptions _options = const StorageOptions();
 
   @override
   void initState() {
@@ -56,13 +58,13 @@ class MyAppState extends State<MyApp> {
                 decoration: const InputDecoration(label: Text('Value')),
               ),
               LabeledCheckbox(
-                key: useMethodChannelOnlyKey,
+                key: useLegacyStorageOnlyKey,
                 initialValue: false,
-                label: 'UseMethodChannelOnly',
-                onChanged: (useMethodChannelOnly) {
+                label: 'UseLegacyStorageOnly',
+                onChanged: (useLegacyStorageOnly) {
                   setState(() {
-                    _flutterSecureStorageWindowsPlugin = useMethodChannelOnly
-                        ? MethodChannelFlutterSecureStorage()
+                    _flutterSecureStorageWindowsPlugin = useLegacyStorageOnly
+                        ? LegacyFlutterSecureStorageWindows()
                         : FlutterSecureStorageWindows();
                   });
                 },
@@ -73,8 +75,11 @@ class MyAppState extends State<MyApp> {
                 label: 'UseBackwardCompatibility',
                 onChanged: (useBackwardCompatibility) {
                   setState(() {
-                    _options['useBackwardCompatibility'] =
-                        useBackwardCompatibility.toString();
+                    _options = StorageOptions(
+                      windows: WindowsOptions(
+                        useBackwardCompatibility: useBackwardCompatibility,
+                      ),
+                    );
                   });
                 },
               ),
@@ -285,15 +290,15 @@ class MyAppState extends State<MyApp> {
     final value = valueFieldController.text.isNotEmpty
         ? valueFieldController.text
         : DateTime.now().toIso8601String();
-    // call MethodChannelFlutterSecureStorage directly
-    final legacyStorage = MethodChannelFlutterSecureStorage();
+    // call LegacyFlutterSecureStorageWindows directly
+    final legacyStorage = LegacyFlutterSecureStorageWindows();
     await legacyStorage.write(key: key, value: value, options: _options);
     return TestResult(success: true, detail: value);
   });
 
   void doLegacyReadAll() => doTest(() async {
-    // call MethodChannelFlutterSecureStorage directly
-    final legacyStorage = MethodChannelFlutterSecureStorage();
+    // call LegacyFlutterSecureStorageWindows directly
+    final legacyStorage = LegacyFlutterSecureStorageWindows();
     return TestResult(
       success: true,
       detail: (await legacyStorage.readAll(options: _options)).toString(),

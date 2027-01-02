@@ -1,5 +1,3 @@
-part of '../flutter_secure_storage_x.dart';
-
 /// Specific options for Windows platform.
 ///
 /// * If `useBackwardCompatibility` is set to `true`, trying to read from values
@@ -18,23 +16,19 @@ part of '../flutter_secure_storage_x.dart';
 /// You can migrate all old data with this options as following:
 /// ```dart
 /// await FlutterSecureStorage().readAll(
-///     const WindowsOptions(useBackwardCompatibility: true),
+///   wOptions: const WindowsOptions(useBackwardCompatibility: true),
 /// );
 /// ```
-class WindowsOptions extends Options {
-  const WindowsOptions({this._useBackwardCompatibility = false});
+class WindowsOptions {
+  const WindowsOptions({this.useBackwardCompatibility = false});
 
   static const WindowsOptions defaultOptions = WindowsOptions();
 
-  final bool _useBackwardCompatibility;
-
-  @override
-  Map<String, String> toMap() => <String, String>{
-    'useBackwardCompatibility': _useBackwardCompatibility.toString(),
-  };
+  /// Whether to also read the storage written by previous versions.
+  final bool useBackwardCompatibility;
 
   WindowsOptions copyWith({bool? useBackwardCompatibility}) => WindowsOptions(
     useBackwardCompatibility:
-        useBackwardCompatibility ?? _useBackwardCompatibility,
+        useBackwardCompatibility ?? this.useBackwardCompatibility,
   );
 }

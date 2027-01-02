@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 // Note that "Special charactors handling" cases can cause app crash
 // or file creation outside of app support directory.
 
-const useMethodChannelOnly = false;
+const useLegacyStorageOnly = false;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -58,7 +58,7 @@ void main() {
 
     state.useBackwardCompatibilityKey.currentState!.value =
         useBackwardCompatibility;
-    state.useMethodChannelOnlyKey.currentState!.value = useMethodChannelOnly;
+    state.useLegacyStorageOnlyKey.currentState!.value = useLegacyStorageOnly;
 
     return state;
   }

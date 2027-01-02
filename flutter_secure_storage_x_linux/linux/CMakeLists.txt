@@ -16,6 +16,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # Any new source files that you add to the plugin should be added here.
 list(APPEND PLUGIN_SOURCES
   "flutter_secure_storage_x_linux_plugin.cc"
+  "messages.g.cc"
 )
 
 # Define the plugin library target. Its name must not be changed (see comment

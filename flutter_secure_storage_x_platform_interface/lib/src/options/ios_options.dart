@@ -1,4 +1,4 @@
-part of '../flutter_secure_storage_x.dart';
+import 'package:flutter_secure_storage_x_platform_interface/src/options/apple_options.dart';
 
 /// Specific options for iOS platform.
 class IOSOptions extends AppleOptions {
@@ -17,9 +17,9 @@ class IOSOptions extends AppleOptions {
     KeychainAccessibility? accessibility,
     bool? synchronizable,
   }) => IOSOptions(
-    groupId: groupId ?? _groupId,
-    accountName: accountName ?? _accountName,
-    accessibility: accessibility ?? _accessibility,
-    synchronizable: synchronizable ?? _synchronizable,
+    groupId: groupId ?? this.groupId,
+    accountName: accountName ?? this.accountName,
+    accessibility: accessibility ?? this.accessibility,
+    synchronizable: synchronizable ?? this.synchronizable,
   );
 }

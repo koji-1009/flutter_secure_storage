@@ -13,6 +13,12 @@ To implement a new platform-specific implementation of `flutter_secure_storage_x
 platform-specific behavior, and when you register your plugin, set the default
 instance by calling `FlutterSecureStoragePlatform.instance = YourPlatformImplementation();`.
 
+Each method receives a `StorageOptions`, which has the options of every platform. Read only the
+options of your platform, such as `options.android`.
+
+There is no default implementation. `FlutterSecureStoragePlatform.instance` throws a `StateError`
+until an implementation is registered.
+
 # Note on breaking changes
 
 Strongly prefer non-breaking changes (such as adding a method to the interface)

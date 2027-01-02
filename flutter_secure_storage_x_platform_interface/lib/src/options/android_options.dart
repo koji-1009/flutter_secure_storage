@@ -1,6 +1,5 @@
-part of '../flutter_secure_storage_x.dart';
-
-class AndroidOptions extends Options {
+/// Specific options for Android platform.
+class AndroidOptions {
   const AndroidOptions({this.resetOnError = false});
 
   /// When an error is detected, automatically reset all data. This will prevent
@@ -11,11 +10,6 @@ class AndroidOptions extends Options {
   final bool resetOnError;
 
   static const AndroidOptions defaultOptions = AndroidOptions();
-
-  @override
-  Map<String, String> toMap() => <String, String>{
-    'resetOnError': '$resetOnError',
-  };
 
   AndroidOptions copyWith({bool? resetOnError}) =>
       AndroidOptions(resetOnError: resetOnError ?? this.resetOnError);
